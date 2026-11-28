@@ -13,6 +13,19 @@ import { Icon, WithIcon } from '../../components/NavIcons';
 import { buzz } from '../../lib/haptics';
 
 const LAST_PLACE_KEY = 'munison-last-place';
+
+// One concrete example per kind, so the empty field always shows what a Spark can sound like.
+const KIND_EXAMPLE: Partial<Record<SparkKind, string>> = {
+  helped: 'Helped someone carry groceries up the stairs.',
+  smiled: 'A stranger held the door and smiled at me.',
+  moment: 'Morning fog over the Isar, joggers waving to each other.',
+  gratitude: 'Grateful for the bus driver who waited for me.',
+  place: 'Found a quiet courtyard bench, perfect for reading.',
+  mission: 'Did today’s Daily Good and it made my day.',
+  other: 'Street musicians let kids play their tambourine.',
+};
+
+export const shorten = (t: string, n = 60) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 function readLastPlace(): PlaceChoice | null {
   try {
     const raw = localStorage.getItem(LAST_PLACE_KEY);
@@ -28,10 +41,11 @@ interface Props {
   parent?: { id: string; dna: HappinessDNA; text: string } | null;
   initialPlace?: PlaceChoice | null;
   allowPrivate?: boolean;
+  suggestions?: string[];
   onDone?: (s: PublicSpark) => void;
 }
 
-export function SparkComposer({ initialKind = 'helped', missionId = null, parent = null, initialPlace = null, allowPrivate = false, onDone }: Props) {
+export function SparkComposer({ initialKind = 'helped', missionId = null, parent = null, initialPlace = null, allowPrivate = false, suggestions, onDone }: Props) {
   const { refreshSparks, refreshMissions, toast } = useApp();
   // One id per draft keeps the previewed motif identical to the published one and makes retries idempotent.
   const [draftId] = useState(() => crypto.randomUUID());
@@ -51,6 +65,12 @@ export function SparkComposer({ initialKind = 'helped', missionId = null, parent
   const preview = useMemo(() => buildSpark({ id: draftId, kind, category, text: text || '…', emotion, visibility, place, parent, missionId }), [draftId, kind, category, text, emotion, visibility, place, parent, missionId]);
   const profile = getProfile(preview.dna.profileId);
   const check = text ? moderateText(text) : null;
+  // Examples from where the person came from (a mission, a story, an inspiring Spark), then one for the chosen kind.
+  const ideas = useMemo(() => {
+    const fromParent = parent ? [`Passed the joy on after “${shorten(parent.text, 50)}”.`, 'This Spark inspired me to do something kind today.'] : [];
+    const list = [...(suggestions ?? []), ...fromParent, KIND_EXAMPLE[kind] ?? KIND_EXAMPLE.other!];
+    return [...new Set(list.map((t) => t.slice(0, MAX_TEXT)))].slice(0, 3);
+  }, [suggestions, parent, kind]);
   const needsPlace = visibility === 'public' && !place;
 
   async function submit() {
@@ -154,9 +174,19 @@ export function SparkComposer({ initialKind = 'helped', missionId = null, parent
           maxLength={MAX_TEXT}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="e.g. Helped someone carry groceries up the stairs."
+          placeholder={`e.g. ${ideas[0]}`}
           autoFocus
         />
+        {!text && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Suggestions">
+            <span className="text-xs font-semibold text-muted">Tap to use:</span>
+            {ideas.map((t) => (
+              <button key={t} type="button" className="rounded-full bg-gold/15 px-3 py-1.5 text-left text-xs font-medium text-forest ring-1 ring-gold/30 transition hover:bg-gold/25" onClick={() => setText(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex justify-between gap-3 text-xs text-muted">
           <span>{check && !check.ok ? <span className="text-rose">{check.reason}</span> : 'No names, faces, addresses or contact details.'}</span>
           <span className={text.length > MAX_TEXT - 30 ? 'text-rose' : ''}>

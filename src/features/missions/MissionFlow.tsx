@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useApp, errorMessage } from '../../lib/store';
 import { backend } from '../../lib/db';
 import { AiBadge, Empty, ErrorBox, PageHeader } from '../../components/ui';
-import { SparkComposer } from '../spread/SparkComposer';
+import { SparkComposer, shorten } from '../spread/SparkComposer';
 import { categoryMeta } from '../discover/StoryCard';
 import { DISTRICT_BY_CODE } from '../../lib/geo/places';
 import { Icon, WithIcon } from '../../components/NavIcons';
@@ -100,6 +100,11 @@ export function MissionFlow() {
             initialKind="mission"
             missionId={mission.id}
             allowPrivate
+            suggestions={[
+              `Did today’s Daily Good: ${mission.title.replace(/[.!]$/, '')}.`,
+              ...(story ? [`Inspired by “${shorten(story.title, 55)}”, I did my own small good deed.`] : []),
+              `${mission.estimatedMinutes} minutes of kindness: ${mission.title.charAt(0).toLowerCase()}${mission.title.slice(1).replace(/[.!]$/, '')}. Worth it.`,
+            ]}
             initialPlace={story?.districtCode ? { landmarkId: null, districtCode: story.districtCode, point: DISTRICT_BY_CODE[story.districtCode].center } : null}
           />
         </section>
