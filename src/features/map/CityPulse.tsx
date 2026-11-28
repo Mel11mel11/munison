@@ -314,14 +314,17 @@ export default function CityPulse() {
     const lead = await playCityReplay('city-replay', order.map((s) => ({ motif: s.dna.motif, profileId: s.dna.profileId })), bpm);
     const offset = lead ?? 300;
     order.forEach((_, i) => replayTimers.current.push(window.setTimeout(() => setReplay((r) => (r ? { ...r, shown: i + 1 } : r)), offset + (i * 60000) / bpm)));
+    // The closing card stays a moment, then the map returns to normal (lines cleared, strip back) on its own.
+    replayTimers.current.push(window.setTimeout(() => endReplay(false), offset + (order.length * 60000) / bpm + 9000));
   }
 
-  function endReplay() {
+  function endReplay(stopSound = true) {
     replayTimers.current.forEach(clearTimeout);
     replayTimers.current = [];
-    stopMusic();
+    if (stopSound) stopMusic();
     setReplay(null);
   }
+  const replayRunning = !!replay && replay.shown < replay.order.length;
 
   useEffect(() => {
     const focus = params.get('focus');
@@ -410,14 +413,18 @@ export default function CityPulse() {
         <div className="flex items-center gap-2">
           <div className="glass pointer-events-auto flex items-baseline gap-2 rounded-full whitespace-nowrap py-1.5 pr-3.5 pl-4">
             <h1 className="font-display text-base leading-none font-bold text-forest">CityPulse</h1>
-            <span className="text-[11px] font-medium text-muted">{filtered.length} Sparks</span>
+            <span className="text-[11px] font-medium text-muted" title="Public Sparks from everyone, including demo examples">{filtered.length} public Sparks</span>
           </div>
           <div className="flex-1" />
-          {view === 'map' && !replay && (
-            <button className="glass pointer-events-auto flex items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-semibold whitespace-nowrap text-forest transition hover:bg-white" onClick={() => void startReplay()} aria-label="Watch Munich smile: replay today’s Sparks with music">
-              <Icon name="play" className="h-3.5 w-3.5 text-gold-2" />
-              <span className="md:hidden">Replay</span>
-              <span className="hidden md:inline">Watch Munich smile</span>
+          {view === 'map' && (
+            <button
+              className={`glass pointer-events-auto flex items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-semibold whitespace-nowrap transition ${replayRunning ? '!bg-forest !text-cream' : 'text-forest hover:bg-white'}`}
+              onClick={() => (replayRunning ? endReplay() : void startReplay())}
+              aria-label={replayRunning ? 'Stop the replay' : 'Watch Munich smile: replay today’s Sparks with music'}
+            >
+              <Icon name={replayRunning ? 'stop' : 'play'} className={`h-3.5 w-3.5 ${replayRunning ? 'text-gold' : 'text-gold-2'}`} />
+              <span className="md:hidden">{replayRunning ? 'Stop' : replay ? 'Again' : 'Replay'}</span>
+              <span className="hidden md:inline">{replayRunning ? 'Stop replay' : replay ? 'Watch again' : 'Watch Munich smile'}</span>
             </button>
           )}
           <button className="glass pointer-events-auto hidden items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-semibold text-forest transition hover:bg-white md:flex" onClick={() => setJoinOpen(true)}>
@@ -490,14 +497,16 @@ export default function CityPulse() {
                   </p>
                   <p className="text-xs text-cream/75">
                     {replay.shown < replay.order.length
-                      ? `${new Set(replay.order.slice(0, replay.shown).map((s) => placeLabel(s))).size} places, each with its own melody`
-                      : `${replay.order.length} Sparks, ${allLinks(replay.order).length} ripples. Every one is a melody.`}
+                      ? allLinks(replay.order.slice(0, replay.shown)).length
+                        ? 'Each line joins a Spark to the one it inspired'
+                        : `${new Set(replay.order.slice(0, replay.shown).map((s) => placeLabel(s))).size} places, each with its own melody`
+                      : `${replay.order.length} Sparks, ${allLinks(replay.order).length} ripples. Each line shows who inspired whom.`}
                   </p>
                 </div>
                 {replay.shown >= replay.order.length ? (
                   <button className="btn-gold shrink-0 !px-4 !py-2 text-sm" onClick={() => { endReplay(); setPickMode(true); }}>Add yours</button>
                 ) : null}
-                <button className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-cream/70 hover:bg-white/10 hover:text-cream" onClick={endReplay} aria-label="End replay">
+                <button className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-cream/70 hover:bg-white/10 hover:text-cream" onClick={() => endReplay()} aria-label="End replay">
                   <Icon name="close" className="h-4 w-4" />
                 </button>
               </div>
