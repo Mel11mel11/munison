@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useApp } from '../lib/store';
 import { usePlayer } from './MotifPlayer';
@@ -28,7 +28,7 @@ function readCollapsed(): boolean {
 function MailButton() {
   const { unread } = useApp();
   return (
-    <Link to="/mail" className="relative grid h-11 w-11 place-items-center rounded-full bg-white text-lg shadow-sm ring-1 ring-forest/10 text-forest" aria-label={`Happy Mail${unread ? `, ${unread} unread` : ''}`}>
+    <Link to="/mail" className="relative grid h-10 w-10 place-items-center rounded-full bg-white text-lg shadow-sm ring-1 ring-forest/10 text-forest" aria-label={`Happy Mail${unread ? `, ${unread} unread` : ''}`}>
       <NavIcon name="mail" className="h-5 w-5" />
       {unread > 0 && <span className="absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-rose px-1 text-[11px] font-bold text-white">{unread}</span>}
     </Link>
@@ -64,6 +64,42 @@ function NowPlaying() {
   );
 }
 
+// Phone header: hides while you scroll down to read, comes back as soon as you scroll up,
+// and turns compact and solid once the page has moved.
+function useScrollHeader(path: string) {
+  const [hidden, setHidden] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const last = useRef(0);
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const y = Math.max(0, window.scrollY);
+        const dy = y - last.current;
+        setScrolled(y > 8);
+        if (y < 96) setHidden(false);
+        else if (dy > 6) setHidden(true);
+        else if (dy < -4) setHidden(false);
+        if (Math.abs(dy) > 4 || y < 96) last.current = y;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  // A new page starts at the top with the header visible.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+    last.current = 0;
+    setHidden(false);
+    setScrolled(false);
+  }, [path]);
+  return { hidden, scrolled };
+}
+
 export function Layout() {
   const { ready, initError, online, toasts, mode, unread } = useApp();
   const loc = useLocation();
@@ -80,6 +116,7 @@ export function Layout() {
     setTimeout(() => window.dispatchEvent(new Event('resize')), 220);
   }
   const fullBleed = loc.pathname === '/map';
+  const { hidden, scrolled } = useScrollHeader(loc.pathname);
   return (
     <div className="flex min-h-full">
       <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col gap-5 border-r border-forest/10 bg-cream-2/60 py-5 transition-[width] duration-200 md:flex ${collapsed ? 'w-[76px] px-3' : 'w-64 px-4'}`}>
@@ -138,10 +175,14 @@ export function Layout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-[1000] flex items-center justify-between gap-3 border-b border-forest/5 bg-cream/90 px-4 py-3 backdrop-blur md:hidden">
-          <Logo />
+        <header
+          className={`fixed inset-x-0 top-0 z-[1000] flex items-center justify-between gap-3 px-4 transition-[transform,padding,background-color,box-shadow] duration-300 ease-out md:hidden ${scrolled ? 'bg-cream py-2 shadow-[0_6px_18px_-12px_rgba(29,56,46,0.45)]' : 'border-b border-forest/5 bg-cream py-3'} ${hidden && !fullBleed ? '-translate-y-full' : 'translate-y-0'}`}
+        >
+          <Logo tight={scrolled} />
           <MailButton />
         </header>
+        {/* Holds the header's full height so compacting it never shifts the page. */}
+        <div className="h-[69px] shrink-0 md:hidden" aria-hidden />
         {!online && <div className="bg-gold/20 px-4 py-2 text-center text-sm text-forest">You are offline. Saved pages still work; new Sparks will need a connection.</div>}
         <main className={fullBleed ? 'flex-1' : 'mx-auto w-full max-w-3xl flex-1 px-4 pt-5 pb-28 md:px-8 md:pb-12'}>
           {!ready ? <Spinner label="Warming up Munich…" /> : initError ? <ErrorBox message={`MUNISON could not connect: ${initError}`} onRetry={() => location.reload()} /> : <Outlet />}
