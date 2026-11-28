@@ -33,7 +33,7 @@ function restyle(layer: AnyLayer): AnyLayer | null {
       else if (/park|landcover_(wood|grass)/.test(id)) paint['fill-pattern'] = 'wc-park';
       else if (id === 'building') {
         paint['fill-color'] = '#0d5466';
-        paint['fill-opacity'] = ['interpolate', ['linear'], ['zoom'], 14, 0, 16, 0.18];
+        paint['fill-opacity'] = ['interpolate', ['linear'], ['zoom'], 14, 0, 16, 0.1];
       } else return null;
       break;
     case 'line':
