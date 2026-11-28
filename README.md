@@ -23,6 +23,8 @@ Without Supabase variables the app runs in **local demo mode**: all data lives i
 4. Set `VITE_PUBLIC_ORIGIN` to your deployed HTTPS URL so QR codes point at it.
 5. `npm run build` and deploy `dist/` to Vercel/Netlify (SPA fallback to `index.html`).
 
+Automatic deploys: `.github/workflows/deploy.yml` builds and deploys to Vercel on every push to `main` (tests run first). It needs a `VERCEL_TOKEN` repository secret; the Supabase build settings come from the Vercel project's environment variables.
+
 Demo reset (server-side only): `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run demo:reset`.
 
 ### Positivity Radar (optional, server-side)
