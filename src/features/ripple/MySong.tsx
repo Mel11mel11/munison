@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { backend, type MyRipple } from '../../lib/db';
 import { useApp } from '../../lib/store';
 import { Link } from 'react-router-dom';
-import { composeMySong, LAYERS, type MySongInput } from '../music/mysong';
+import { composeMySong, type MySongInput } from '../music/mysong';
 import { playMySong, stop } from '../music/engine';
 import { usePlayer } from '../../components/MotifPlayer';
 import { getProfile } from '../../data/soundscapes';
@@ -12,7 +12,7 @@ const SEEN_KEY = 'munison-song-level';
 
 export function mySongInput(data: MyRipple, inbox: { dna: MySongInput['receivedGifts'][number]['dna'] }[]): MySongInput {
   return {
-    sparks: data.sparks.filter((s) => s.text).map((s) => ({ id: s.id, createdAt: s.createdAt, dna: s.dna, text: s.text })),
+    sparks: data.sparks.filter((s) => s.text).map((s) => ({ id: s.id, createdAt: s.createdAt, dna: s.dna, text: s.text, kind: s.kind })),
     receivedGifts: inbox.map((g) => ({ dna: g.dna })),
     smileBacks: data.smileBacks,
     missionsCompleted: data.missionsCompleted,
@@ -51,13 +51,13 @@ export function MySongCard({ input, compact = false }: { input: MySongInput; com
   useEffect(() => {
     if (compact) return;
     const seen = readSeen();
-    if (seen !== null && song.level > seen) setUnlocked(LAYERS[song.level - 1].label);
+    if (seen !== null && song.level > seen) setUnlocked(song.order[song.level - 1].label);
     try {
       localStorage.setItem(SEEN_KEY, String(song.level));
     } catch {
       /* celebration simply shows again next time */
     }
-  }, [song.level, compact]);
+  }, [song.level, song.order, compact]);
 
   const playButton = (
     <button type="button" className={playing ? 'btn-ghost' : 'btn-gold'} onClick={() => (playing ? stop() : void playMySong('my-song', song))} aria-pressed={playing}>
@@ -74,7 +74,7 @@ export function MySongCard({ input, compact = false }: { input: MySongInput; com
         <span className="min-w-0 flex-1">
           <span className="block font-semibold text-forest">Your song</span>
           <span className="block text-sm text-muted">
-            {song.level}/{LAYERS.length} layers{song.next ? ` · ${song.next.at - song.points} more kind act${song.next.at - song.points === 1 ? '' : 's'} to “${song.next.label}”` : ' · complete'}
+            {song.level}/{song.order.length} layers{song.next ? ` · ${song.next.at - song.points} more kind act${song.next.at - song.points === 1 ? '' : 's'} to “${song.next.label}”` : ' · complete'}
           </span>
           <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-forest/10">
             <span className="block h-full rounded-full bg-gold" style={{ width: `${Math.round(song.progressToNext * 100)}%` }} />
@@ -88,13 +88,17 @@ export function MySongCard({ input, compact = false }: { input: MySongInput; com
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold tracking-[0.18em] text-gold-2 uppercase">Your song</p>
-          <h2 className="font-display text-2xl font-bold text-forest">{song.level ? `Level ${song.level} of ${LAYERS.length}` : 'Waiting for its first note'}</h2>
+          <h2 className="font-display text-2xl font-bold text-forest">{song.level ? `Level ${song.level} of ${song.order.length}` : 'Waiting for its first note'}</h2>
           <p className="text-sm text-muted">
-            Built from your own Sparks, in the colour of {home.name}. The band joins one instrument at a time: bass, rhythm, guitar, then your melody. Every kind act, kind word, gift you receive and SmileBack counts the same, wherever and however you can give.
+            Built from your own Sparks, in the colour of {home.name}. The band joins one instrument at a time, in an order set by the kind of good you do most: {song.order.slice(0, 4).map((l) => l.label.toLowerCase()).join(', ')}. Every kind act, kind word, gift you receive and SmileBack counts the same, wherever and however you can give.
           </p>
         </div>
         {playButton}
       </div>
+      <p className="flex items-center gap-2 rounded-2xl bg-sky/15 px-3 py-2 text-sm text-forest">
+        <Icon name="listen" className="h-4 w-4 shrink-0" />
+        {song.leadReason}
+      </p>
 
       {unlocked && (
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-gold/20 p-3 text-sm text-forest" role="status">
@@ -116,7 +120,7 @@ export function MySongCard({ input, compact = false }: { input: MySongInput; com
       </div>
 
       <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {LAYERS.map((l) => {
+        {song.order.map((l) => {
           const on = song.layers[l.id];
           return (
             <li key={l.id} className={`rounded-2xl p-3 text-sm ring-1 ${on ? 'bg-forest text-cream ring-forest' : 'bg-white/60 text-muted ring-forest/10'}`}>

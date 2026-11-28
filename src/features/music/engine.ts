@@ -307,7 +307,7 @@ export async function playMySong(key: string, song: MySong): Promise<void> {
   const home = getProfile(song.homeProfileId);
   const verb = new T.Freeverb({ roomSize: 0.72, dampening: 3000, wet: 0.28 }).connect(out);
   disposables.push(verb);
-  if (!song.layers.bass) {
+  if (!song.level) {
     // Nothing unlocked yet: a single quiet note as a promise of what is to come.
     const s = new T.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.3, decay: 1, sustain: 0.2, release: 2 }, volume: -10 }).connect(verb);
     disposables.push(s);
@@ -320,7 +320,7 @@ export async function playMySong(key: string, song: MySong): Promise<void> {
   // 1. Bass: the person's own motifs two octaves down, so the groove is theirs from the first Spark.
   const bass = new T.MonoSynth({ oscillator: { type: 'triangle' }, filter: { Q: 1.5, type: 'lowpass', frequency: 700 }, envelope: { attack: 0.01, decay: 0.25, sustain: 0.6, release: 0.25 }, volume: -6 }).connect(out);
   disposables.push(bass);
-  for (const ph of song.phrases) {
+  if (song.layers.bass) for (const ph of song.phrases) {
     let beat = 0;
     ph.motif.forEach((idx, i) => {
       const d = ph.durations[i] ?? 1;

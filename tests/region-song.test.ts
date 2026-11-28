@@ -50,6 +50,16 @@ describe('My Song', () => {
   const spark = (i: number, profileId = 'schwabing') => ({ id: `s${i}`, createdAt: `2026-11-2${i % 9}T10:00:00Z`, text: 'x', dna: generateDNA({ sparkId: `s${i}`, category: 'kindness', profileId }) });
   const empty = { sparks: [], receivedGifts: [], smileBacks: 0, missionsCompleted: 0 };
 
+  it('lets the kind of good you do most choose the opening instrument', () => {
+    const kinds = (k: string, n: number) => Array.from({ length: n }, (_, i) => ({ ...spark(i), id: `${k}${i}`, kind: k }));
+    const helper = composeMySong({ ...empty, sparks: kinds('helped', 2) });
+    expect(helper.order.slice(0, 4).map((l) => l.id)).toEqual(['rhythm', 'bass', 'guitar', 'melody']);
+    expect(helper.layers).toMatchObject({ rhythm: true, bass: false });
+    expect(composeMySong({ ...empty, sparks: kinds('gratitude', 1) }).order[0].id).toBe('melody');
+    expect(composeMySong({ ...empty, sparks: [...kinds('moment', 2), ...kinds('helped', 1)] }).order[0].id).toBe('guitar');
+    expect(composeMySong({ ...empty, sparks: [...kinds('moment', 1), ...kinds('helped', 1)] }).order[0].id).toBe('bass');
+  });
+
   it('starts empty and unlocks layers as kind contributions add up', () => {
     expect(composeMySong(empty)).toMatchObject({ level: 0, points: 0, next: { id: 'bass' } });
     expect(composeMySong({ ...empty, sparks: [spark(1)] }).layers).toMatchObject({ bass: true, rhythm: false, guitar: false, melody: false });

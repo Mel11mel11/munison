@@ -258,7 +258,7 @@ export default function CityPulse() {
   const districtProfile = district ? getProfile(resolveProfile({ districtCode: district }).profileId) : null;
   const sample = districtSparks[0]?.dna ?? { motif: [0, 2, 3, 5, 3, 5], durations: [1, 0.5, 0.5, 1, 1, 2] };
   const recentCards = [...filtered].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 12);
-  const chip = (active: boolean) => `glass pointer-events-auto shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition ${active ? '!bg-forest !text-cream' : 'text-forest hover:bg-white'}`;
+  const chip = (active: boolean) => `glass pointer-events-auto shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${active ? '!bg-forest !text-cream !border-forest' : 'text-forest hover:bg-white'}`;
 
   return (
     <div className="relative h-[calc(100dvh-8.5rem)] overflow-hidden bg-[#3f9db3] md:h-screen">
@@ -277,23 +277,22 @@ export default function CityPulse() {
       )}
 
       {view === 'list' && (
-        <div className="absolute inset-0 z-[550] space-y-3 overflow-y-auto bg-cream px-4 pt-36 pb-28">
+        <div className="absolute inset-0 z-[550] space-y-3 overflow-y-auto bg-cream px-4 pt-28 pb-28">
           {filtered.length ? filtered.map((s) => <SparkCard key={s.id} spark={s} compact />) : <p className="text-center text-muted">No Sparks match these filters yet.</p>}
         </div>
       )}
 
       {/* Floating top bar: title, view switch and filters over the map. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[600] space-y-2 p-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="glass pointer-events-auto rounded-2xl px-4 py-2">
-            <h1 className="font-display text-lg leading-tight font-bold text-forest">CityPulse</h1>
-            <p className="text-[11px] text-muted">{filtered.length} Sparks · see Munich smile</p>
+        <div className="flex items-center justify-between gap-2">
+          <div className="glass pointer-events-auto flex items-baseline gap-2 rounded-full py-1.5 pr-3.5 pl-4">
+            <h1 className="font-display text-base leading-none font-bold text-forest">CityPulse</h1>
+            <span className="text-[11px] font-medium text-muted">{filtered.length} Sparks</span>
           </div>
           <div className="glass pointer-events-auto flex rounded-full p-1" role="group" aria-label="View">
             {(['map', 'list'] as const).map((v) => (
-              <button key={v} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${view === v ? 'bg-forest text-cream' : 'text-forest'}`} aria-pressed={view === v} onClick={() => setView(v)}>
-                {v}
-                <Icon name={v} className="h-3.5 w-3.5" />
+              <button key={v} className={`grid h-8 w-8 place-items-center rounded-full transition ${view === v ? 'bg-forest text-cream' : 'text-forest'}`} aria-pressed={view === v} aria-label={`${v} view`} title={v === 'map' ? 'Map' : 'List'} onClick={() => setView(v)}>
+                <Icon name={v} className="h-4 w-4" />
               </button>
             ))}
           </div>
@@ -303,10 +302,8 @@ export default function CityPulse() {
           {CATEGORIES.map((c) => (
             <button key={c.id} className={chip(cat === c.id)} aria-pressed={cat === c.id} onClick={() => setCat(cat === c.id ? null : c.id)}>
               <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full" style={{ background: CATEGORY_COLOR[c.id] }} aria-hidden />
                 {c.label}
-                <span className="grid h-4 w-4 place-items-center rounded-full text-white" style={{ background: CATEGORY_COLOR[c.id] }}>
-                  <Icon name={c.icon} className="h-2.5 w-2.5" />
-                </span>
               </span>
             </button>
           ))}
@@ -315,7 +312,7 @@ export default function CityPulse() {
             <option value="24h">Last 24 h</option>
             <option value="7d">Last 7 days</option>
           </select>
-          <button className={chip(showDemo)} aria-pressed={showDemo} onClick={() => setShowDemo(!showDemo)}>Demo Sparks</button>
+          <button className={chip(showDemo)} aria-pressed={showDemo} onClick={() => setShowDemo(!showDemo)}>Demo</button>
         </div>
         {pickMode && (
           <div className="pointer-events-auto rounded-2xl bg-forest p-3 text-center text-sm text-cream shadow-lg">
@@ -323,12 +320,13 @@ export default function CityPulse() {
           </div>
         )}
         {showHint && view === 'map' && !pickMode && (
-          <div className="pointer-events-auto flex items-start gap-3 rounded-2xl bg-forest p-3 text-sm text-cream shadow-lg">
-            <span className="flex-1">
-              <strong>Tap a pin</strong> to read a Spark and hear its melody. Tap a drawn landmark to fly there, or an area for its sound.
+          <div className="glass pointer-events-auto mx-auto flex w-fit max-w-full items-center gap-2 rounded-full py-1.5 pr-1.5 pl-3 text-[11px] text-forest">
+            <Icon name="listen" className="h-3.5 w-3.5 shrink-0 text-gold-2" />
+            <span>
+              <strong>Tap a pin</strong> to hear its melody, an area for its sound
             </span>
-            <button className="rounded-full px-2 text-cream/80 hover:text-cream" onClick={dismissHint} aria-label="Got it">
-              <Icon name="close" className="h-4 w-4" />
+            <button className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-muted hover:bg-white hover:text-forest" onClick={dismissHint} aria-label="Got it">
+              <Icon name="close" className="h-3 w-3" />
             </button>
           </div>
         )}
@@ -341,39 +339,36 @@ export default function CityPulse() {
         <>
           {/* Floating map controls. */}
           <div className="absolute top-1/2 right-3 z-[600] flex -translate-y-1/2 flex-col gap-2">
-            <button className="glass grid h-11 w-11 place-items-center rounded-full text-xl leading-none text-forest transition hover:scale-105" onClick={() => map.current?.zoomIn()} aria-label="Zoom in">+</button>
-            <button className="glass grid h-11 w-11 place-items-center rounded-full text-xl leading-none text-forest transition hover:scale-105" onClick={() => map.current?.zoomOut()} aria-label="Zoom out">−</button>
-            <button className="glass grid h-11 w-11 place-items-center rounded-full text-forest transition hover:scale-105" onClick={locate} aria-label="Centre on my area (optional)">
-              <Icon name="locate" className="h-5 w-5" />
+            <button className="glass grid h-9 w-9 place-items-center rounded-full text-lg leading-none text-forest transition hover:scale-105" onClick={() => map.current?.zoomIn()} aria-label="Zoom in">+</button>
+            <button className="glass grid h-9 w-9 place-items-center rounded-full text-lg leading-none text-forest transition hover:scale-105" onClick={() => map.current?.zoomOut()} aria-label="Zoom out">−</button>
+            <button className="glass grid h-9 w-9 place-items-center rounded-full text-forest transition hover:scale-105" onClick={locate} aria-label="Centre on my area (optional)">
+              <Icon name="locate" className="h-4 w-4" />
             </button>
           </div>
 
           {/* Bottom: action button and a swipeable strip of the latest Sparks. */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-7 z-[600] space-y-3">
+          <div className="pointer-events-none absolute inset-x-0 bottom-7 z-[600] space-y-2.5">
             <div className="flex justify-end px-3">
-              <button className="btn-gold pointer-events-auto shadow-[0_10px_24px_-8px_rgba(185,132,42,0.8)]" onClick={() => setPickMode(true)}>
-                <WithIcon icon="spread">Leave a Spark here</WithIcon>
+              <button className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-gold px-4 py-2.5 text-sm font-semibold text-forest-2 shadow-[0_8px_20px_-8px_rgba(185,132,42,0.9)] transition hover:-translate-y-0.5" onClick={() => setPickMode(true)}>
+                <Icon name="spread" className="h-4 w-4" />
+                Leave a Spark
               </button>
             </div>
             {recentCards.length > 0 && (
-              <div className="no-scrollbar pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1">
-                {recentCards.map((s, i) => (
-                  <button key={s.id} className="flex w-56 shrink-0 snap-start flex-col overflow-hidden rounded-xl bg-[#fbf9f4] text-left shadow-[0_10px_24px_-10px_rgba(16,40,45,0.6)] ring-1 ring-black/5 transition hover:-translate-y-0.5" onClick={() => focusSpark(s)}>
-                    <span className="relative grid h-16 place-items-center overflow-hidden" style={{ background: `radial-gradient(circle at 30% 30%, ${CATEGORY_COLOR[s.category]}55, ${CATEGORY_COLOR[s.category]}cc)` }}>
-                      <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-white text-white shadow" style={{ background: CATEGORY_COLOR[s.category] }}>
-                        <Icon name={kindMeta(s.kind).icon} className="h-5 w-5" />
-                      </span>
+              <div className="no-scrollbar pointer-events-auto flex snap-x snap-mandatory gap-2 overflow-x-auto px-3 pb-1" aria-label="Latest Sparks">
+                {recentCards.map((s) => (
+                  <button key={s.id} className="glass flex w-[15.5rem] shrink-0 snap-start items-center gap-2.5 rounded-2xl p-2 pr-3 text-left transition hover:bg-white" onClick={() => focusSpark(s)}>
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white ring-2 ring-white" style={{ background: CATEGORY_COLOR[s.category] }}>
+                      <Icon name={kindMeta(s.kind).icon} className="h-4 w-4" />
                     </span>
-                    <span className="block px-3 pt-2 pb-3">
-                      <span className="line-clamp-2 font-[Oswald] text-[15px] leading-tight font-medium tracking-wide text-ink uppercase">
-                        <span className="text-[#9b8a7a]">{i + 1}. </span>
-                        {s.text}
-                      </span>
-                      <span className="mt-1 block truncate text-[11px] text-muted">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] leading-snug font-semibold text-ink">{s.text}</span>
+                      <span className="block truncate text-[11px] text-muted">
                         {placeLabel(s)} · {timeAgo(s.createdAt)}
                         {s.isDemo ? ' · demo' : ''}
                       </span>
                     </span>
+                    <Icon name="play" className="h-3.5 w-3.5 shrink-0 text-gold-2" />
                   </button>
                 ))}
               </div>

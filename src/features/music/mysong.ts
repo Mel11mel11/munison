@@ -8,20 +8,40 @@ const PHRASE_BEATS = 8;
 const MAX_PHRASES = 12;
 
 export type LayerId = 'bass' | 'rhythm' | 'guitar' | 'melody' | 'echoes' | 'sparkles';
+type Band = 'bass' | 'rhythm' | 'guitar' | 'melody';
+export type LayerDef = { id: LayerId; at: number; label: string; hint: string };
 
-// The band joins one instrument at a time. Every layer is built from the person's own Sparks,
-// so even the first bass line already plays their notes.
-export const LAYERS: { id: LayerId; at: number; label: string; hint: string }[] = [
-  { id: 'bass', at: 1, label: 'Bass', hint: 'Your Sparks’ notes, low and warm, as a groove.' },
-  { id: 'rhythm', at: 3, label: 'Rhythm', hint: 'A beat joins your bass line.' },
-  { id: 'guitar', at: 5, label: 'Guitar', hint: 'Strummed chords carry the song.' },
-  { id: 'melody', at: 8, label: 'Melody', hint: 'Your Sparks’ melodies take the lead.' },
+const BAND: Record<Band, { label: string; hint: string }> = {
+  bass: { label: 'Bass', hint: 'Your Sparks’ notes, low and warm, as a groove.' },
+  rhythm: { label: 'Rhythm', hint: 'A steady beat under your song.' },
+  guitar: { label: 'Guitar', hint: 'Strummed chords carry the song.' },
+  melody: { label: 'Melody', hint: 'Your Sparks’ melodies take the lead.' },
+};
+const BAND_AT = [1, 3, 5, 8];
+const DEFAULT_ORDER: Band[] = ['bass', 'rhythm', 'guitar', 'melody'];
+
+// The kind of good you do most decides which instrument opens your song; the rest follow in band order.
+export const LEADS: { id: Band; kinds: string[]; reason: string }[] = [
+  { id: 'rhythm', kinds: ['helped', 'mission'], reason: 'You help most, so a steady beat opens your song.' },
+  { id: 'melody', kinds: ['smiled', 'gratitude', 'message'], reason: 'You share kind words most, so your melody sings first.' },
+  { id: 'guitar', kinds: ['moment', 'place'], reason: 'You notice beautiful moments and places most, so the guitar opens your song.' },
+];
+const DEFAULT_REASON = 'Your song opens with a warm bass line from your own notes.';
+
+const TAIL: LayerDef[] = [
   { id: 'echoes', at: 12, label: 'Echoes', hint: 'Melodies people sent you answer your own.' },
   { id: 'sparkles', at: 18, label: 'Sparkles', hint: 'Every SmileBack adds a little shimmer.' },
 ];
 
+export function bandOrder(lead: Band | null): LayerDef[] {
+  const order = lead ? [lead, ...DEFAULT_ORDER.filter((b) => b !== lead)] : DEFAULT_ORDER;
+  return [...order.map((id, i) => ({ id, at: BAND_AT[i], ...BAND[id] })), ...TAIL];
+}
+
+export const LAYERS: LayerDef[] = bandOrder(null);
+
 export interface MySongInput {
-  sparks: { id: string; createdAt: string; dna: HappinessDNA; text: string }[]; // own, public or private
+  sparks: { id: string; createdAt: string; dna: HappinessDNA; text: string; kind?: string }[]; // own, public or private
   receivedGifts: { dna: HappinessDNA }[];
   smileBacks: number;
   missionsCompleted: number;
@@ -38,7 +58,9 @@ export interface MySong {
   points: number;
   level: number; // number of unlocked layers, 0..6
   layers: Record<LayerId, boolean>;
-  next: (typeof LAYERS)[number] | null;
+  order: LayerDef[];
+  leadReason: string;
+  next: LayerDef | null;
   progressToNext: number; // 0..1
   homeProfileId: string;
   phrases: MySongPhrase[];
@@ -61,10 +83,17 @@ export function songPoints(i: Pick<MySongInput, 'sparks' | 'receivedGifts' | 'sm
 
 export function composeMySong(input: MySongInput): MySong {
   const points = songPoints(input);
-  const layers = Object.fromEntries(LAYERS.map((l) => [l.id, points >= l.at])) as Record<LayerId, boolean>;
-  const level = LAYERS.filter((l) => points >= l.at).length;
-  const next = LAYERS.find((l) => points < l.at) ?? null;
-  const prevAt = level ? LAYERS[level - 1].at : 0;
+  // Lead instrument: the group of kinds with the most Sparks; ties keep the default bass opening.
+  const tally = LEADS.map((l) => ({ l, n: input.sparks.filter((sp) => sp.kind && l.kinds.includes(sp.kind)).length }));
+  const best = tally.reduce((a, b) => (b.n > a.n ? b : a), { l: null as (typeof LEADS)[number] | null, n: 0 });
+  const tied = tally.filter((t) => t.n === best.n).length > 1;
+  const lead = best.l && !tied ? best.l : null;
+  const order = bandOrder(lead?.id ?? null);
+  const leadReason = lead?.reason ?? DEFAULT_REASON;
+  const layers = Object.fromEntries(order.map((l) => [l.id, points >= l.at])) as Record<LayerId, boolean>;
+  const level = order.filter((l) => points >= l.at).length;
+  const next = order.find((l) => points < l.at) ?? null;
+  const prevAt = level ? order[level - 1].at : 0;
   const progressToNext = next ? (points - prevAt) / (next.at - prevAt) : 1;
 
   // The soundscape you contribute in most often becomes the colour of your song.
@@ -87,5 +116,5 @@ export function composeMySong(input: MySongInput): MySong {
   const seed = hashString(own.map((s) => s.id).join(',') || 'empty');
   const sparkleBeats = layers.sparkles ? Array.from({ length: Math.min(input.smileBacks, 16) }, (_, i) => ((seed >>> (i % 24)) + i * 5) % totalBeats) : [];
 
-  return { points, level, layers, next, progressToNext, homeProfileId, phrases, echoes, sparkleBeats, totalBeats, bpm: MY_SONG_BPM };
+  return { points, level, layers, order, leadReason, next, progressToNext, homeProfileId, phrases, echoes, sparkleBeats, totalBeats, bpm: MY_SONG_BPM };
 }
