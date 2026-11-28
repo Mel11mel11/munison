@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": { "types": ["vite/client", "vite-plugin-pwa/client", "node"] },
+  "include": ["src", "tests", "scripts/gen-seed.ts"]
+}

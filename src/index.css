@@ -1,0 +1,166 @@
+@import 'tailwindcss';
+@import 'leaflet/dist/leaflet.css';
+
+@theme {
+  --color-cream: #faf8f2;
+  --color-cream-2: #f2eee3;
+  --color-forest: #294d40;
+  --color-forest-2: #1d382e;
+  --color-gold: #dda63d;
+  --color-gold-2: #b9842a;
+  --color-sky: #679cba;
+  --color-lavender: #9b80b6;
+  --color-rose: #c47785;
+  --color-ink: #1f2a26;
+  --color-muted: #5d6b65;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fraunces', ui-serif, Georgia, serif;
+}
+
+:root {
+  color-scheme: light;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  overflow-x: clip;
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+@utility card {
+  @apply rounded-3xl bg-white/90 shadow-[0_1px_0_rgba(41,77,64,0.06),0_8px_24px_-12px_rgba(41,77,64,0.25)] ring-1 ring-forest/5;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-forest text-cream hover:bg-forest-2;
+}
+@utility btn-gold {
+  @apply btn bg-gold text-forest-2 hover:bg-gold-2 hover:text-cream;
+}
+@utility btn-ghost {
+  @apply btn bg-forest/5 text-forest hover:bg-forest/10;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-forest/15 transition;
+  &[aria-pressed='true'] {
+    @apply bg-forest text-cream ring-forest;
+  }
+}
+@utility input {
+  @apply w-full rounded-2xl border border-forest/15 bg-white px-4 py-3 text-base outline-none focus:border-forest/40 focus:ring-2 focus:ring-gold/40;
+}
+@utility label {
+  @apply mb-1.5 block text-xs font-semibold tracking-wide text-muted uppercase;
+}
+
+.ripple-ring {
+  animation: ripple 2.4s ease-out infinite;
+}
+@keyframes ripple {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+.pulse-bar {
+  animation: pulsebar 0.9s ease-in-out infinite alternate;
+  transform-origin: bottom;
+}
+@keyframes pulsebar {
+  from {
+    transform: scaleY(0.35);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.wave-bar {
+  animation: wavebar 1.6s ease-in-out infinite alternate;
+}
+@keyframes wavebar {
+  from {
+    transform: scaleY(0.72);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.sheet-in {
+  animation: sheetin 0.22s ease-out;
+}
+@keyframes sheetin {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: #e9e4d6;
+}
+.spark-marker {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid var(--color-gold);
+  box-shadow: 0 4px 12px -4px rgba(41, 77, 64, 0.5);
+  font-size: 16px;
+}
+.spark-marker.demo {
+  border-style: dashed;
+}
+.spark-marker.mine {
+  border-color: var(--color-forest);
+}
+.cluster-marker {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: var(--color-gold);
+  color: var(--color-forest-2);
+  font-weight: 700;
+  border: 3px solid #fff;
+  box-shadow: 0 4px 14px -4px rgba(41, 77, 64, 0.6);
+}

@@ -1,0 +1,13 @@
+# Minimal Supabase CLI config. Anonymous sign-ins power MUNISON's guest-first sessions.
+project_id = "munison"
+
+[auth]
+enabled = true
+site_url = "http://localhost:5199"
+enable_anonymous_sign_ins = true
+
+[realtime]
+enabled = true
+
+[functions.positivity-radar]
+verify_jwt = false # protected by the x-radar-secret header instead
