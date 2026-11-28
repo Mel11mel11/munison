@@ -12,6 +12,9 @@ import { getProfile } from '../../data/soundscapes';
 import { kindMeta, SparkCard } from '../../components/SparkCard';
 import { Sheet, ErrorBox, timeAgo } from '../../components/ui';
 import { PlayButton } from '../../components/MotifPlayer';
+import { QRCodeSVG } from 'qrcode.react';
+import { WaveMark } from '../../components/Brand';
+import { playCityReplay, stop as stopMusic } from '../music/engine';
 import { Icon, WithIcon } from '../../components/NavIcons';
 import { loadMunisonStyle } from './mapStyle';
 import { TEXTURES } from './textures';
@@ -74,17 +77,47 @@ function landmarkElement(a: (typeof LANDMARK_ART)[number], onClick: () => void):
   return el;
 }
 
-const toLinks = (sparks: PublicSpark[]): FeatureCollection => {
-  const byId = new Map(sparks.map((s) => [s.id, s]));
-  return {
-    type: 'FeatureCollection',
-    features: sparks.flatMap((s) => {
-      const p = s.parentId ? byId.get(s.parentId) : undefined;
-      // Ripple links only for explicit parent links where both ends are public.
-      return p ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: [[p.lng!, p.lat!], [s.lng!, s.lat!]] } }] : [];
-    }),
-  };
+// A gentle arc from the Spark that inspired to the one it inspired, sampled as a line.
+function arc(from: [number, number], to: [number, number]): [number, number][] {
+  const [x1, y1] = from;
+  const [x2, y2] = to;
+  const bend = 0.3;
+  const cx = (x1 + x2) / 2 - (y2 - y1) * bend;
+  const cy = (y1 + y2) / 2 + (x2 - x1) * bend;
+  return Array.from({ length: 33 }, (_, i) => {
+    const t = i / 32;
+    return [(1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * cx + t * t * x2, (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * cy + t * t * y2];
+  });
+}
+
+const toLinks = (pairs: [PublicSpark, PublicSpark][]): FeatureCollection => ({
+  type: 'FeatureCollection',
+  features: pairs.map(([p, c]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: arc([p.lng!, p.lat!], [c.lng!, c.lat!]) } })),
+});
+
+// The whole ripple a Spark belongs to: everything it grew from and everything that grew from it.
+function rippleOf(s: PublicSpark, all: PublicSpark[]): [PublicSpark, PublicSpark][] {
+  const byId = new Map(all.map((x) => [x.id, x]));
+  let root = s;
+  for (let i = 0; i < 20 && root.parentId && byId.has(root.parentId); i++) root = byId.get(root.parentId)!;
+  const pairs: [PublicSpark, PublicSpark][] = [];
+  const queue = [root];
+  while (queue.length) {
+    const cur = queue.shift()!;
+    for (const child of all) if (child.parentId === cur.id) {
+      pairs.push([cur, child]);
+      queue.push(child);
+    }
+  }
+  return pairs;
+}
+
+const allLinks = (shown: PublicSpark[]): [PublicSpark, PublicSpark][] => {
+  const byId = new Map(shown.map((x) => [x.id, x]));
+  return shown.flatMap((c) => (c.parentId && byId.has(c.parentId) ? [[byId.get(c.parentId)!, c] as [PublicSpark, PublicSpark]] : []));
 };
+
+const REPLAY_MAX = 24;
 
 export default function CityPulse() {
   const { sparks, sparksError, refreshSparks, toast } = useApp();
@@ -104,6 +137,9 @@ export default function CityPulse() {
   const [district, setDistrict] = useState<string | null>(null);
   const [pickMode, setPickMode] = useState(false);
   const [geoErr, setGeoErr] = useState<string | null>(null);
+  const [replay, setReplay] = useState<{ order: PublicSpark[]; shown: number } | null>(null);
+  const [joinOpen, setJoinOpen] = useState(false);
+  const replayTimers = useRef<number[]>([]);
   const [showHint, setShowHint] = useState(() => {
     try {
       return localStorage.getItem('munison-map-hint') !== '1';
@@ -193,9 +229,10 @@ export default function CityPulse() {
           m.addLayer({ id: 'districts-fill', type: 'fill', source: 'districts', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.0001 } }, firstLabel);
           m.addLayer({ id: 'districts-line', type: 'line', source: 'districts', paint: { 'line-color': '#1f2b2b', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.1, 13, 0.2], 'line-width': 0.8, 'line-dasharray': [1, 2] } }, firstLabel);
           // Ripple links drawn like the railway lines on an illustrated city map.
-          m.addSource('links', { type: 'geojson', data: toLinks([]) });
-          m.addLayer({ id: 'links-casing', type: 'line', source: 'links', paint: { 'line-color': '#1f2b2b', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 5] } });
-          m.addLayer({ id: 'links', type: 'line', source: 'links', paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.6, 15, 2.8], 'line-dasharray': [1.4, 1.4] } });
+          // Ripple arcs appear only for the Spark you open (or during the replay), drawn from giver to receiver.
+          m.addSource('links', { type: 'geojson', data: toLinks([]), lineMetrics: true });
+          m.addLayer({ id: 'links-casing', type: 'line', source: 'links', layout: { 'line-cap': 'round' }, paint: { 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(31,43,43,0.85)', 1, 'rgba(31,43,43,0.85)'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 6, 15, 9] } });
+          m.addLayer({ id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' }, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3.5, 15, 5.5], 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, '#F2C14E', 1, '#E07A8B'] } });
           for (const a of LANDMARK_ART)
             new Marker({ element: landmarkElement(a, () => m.flyTo({ center: [a.lng, a.lat], zoom: 15.2, duration: 1400 })), anchor: 'bottom' }).setLngLat([a.lng, a.lat]).addTo(m);
           setReady(true);
@@ -212,17 +249,75 @@ export default function CityPulse() {
     };
   }, [nav]);
 
-  // Sparks: heat layer, ripple links and one bubble per Spark.
+  // During the replay only the Sparks revealed so far are on the map.
+  const onMap = useMemo(() => (replay ? replay.order.slice(0, replay.shown) : filtered), [replay, filtered]);
+
   useEffect(() => {
     const m = map.current;
     if (!m || !ready) return;
-    (m.getSource('links') as GeoJSONSource | undefined)?.setData(toLinks(filtered));
     markers.current.forEach((mk) => mk.remove());
-    markers.current = filtered.map((s) => new Marker({ element: bubbleElement(s, sizeBucket, () => {
+    markers.current = onMap.map((s) => new Marker({ element: bubbleElement(s, sizeBucket, () => {
       setSelected(s);
       setShowHint(false);
     }), anchor: 'bottom' }).setLngLat([s.lng!, s.lat!]).addTo(m));
-  }, [filtered, ready, sizeBucket]);
+  }, [onMap, ready, sizeBucket]);
+
+  // Ripple arcs: the whole ripple of the opened Spark, or every link among revealed Sparks in the replay.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    const src = m.getSource('links') as GeoJSONSource | undefined;
+    const pairs = replay ? allLinks(onMap) : selected ? rippleOf(selected, filtered) : [];
+    src?.setData(toLinks(pairs));
+    if (!pairs.length || replay || reducedMotion()) {
+      m.setPaintProperty('links', 'line-gradient', ['interpolate', ['linear'], ['line-progress'], 0, '#F2C14E', 1, '#E07A8B']);
+      m.setPaintProperty('links-casing', 'line-gradient', ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(31,43,43,0.85)', 1, 'rgba(31,43,43,0.85)']);
+      return;
+    }
+    // Draw the arcs in, from giver to receiver, so the spreading is visible.
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const p = Math.min(1, (now - t0) / 1100);
+      const e = 1 - (1 - p) ** 3;
+      m.setPaintProperty('links', 'line-gradient', ['interpolate', ['linear'], ['line-progress'], 0, '#F2C14E', Math.max(0.001, e * 0.999), '#E07A8B', Math.max(0.002, e), 'rgba(224,122,139,0)']);
+      m.setPaintProperty('links-casing', 'line-gradient', ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(31,43,43,0.85)', Math.max(0.001, e * 0.999), 'rgba(31,43,43,0.85)', Math.max(0.002, e), 'rgba(31,43,43,0)']);
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [selected, filtered, replay, onMap, ready]);
+
+  useEffect(() => () => replayTimers.current.forEach(clearTimeout), []);
+
+  async function startReplay() {
+    const m = map.current;
+    if (!m) return;
+    const order = [...filtered].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-REPLAY_MAX);
+    if (!order.length) return;
+    replayTimers.current.forEach(clearTimeout);
+    setSelected(null);
+    dismissHint();
+    setReplay({ order, shown: 0 });
+    m.fitBounds(
+      order.reduce(
+        (b, s) => [[Math.min(b[0][0], s.lng!), Math.min(b[0][1], s.lat!)], [Math.max(b[1][0], s.lng!), Math.max(b[1][1], s.lat!)]],
+        [[order[0].lng!, order[0].lat!], [order[0].lng!, order[0].lat!]],
+      ) as [[number, number], [number, number]],
+      { padding: { top: 140, bottom: 170, left: 50, right: 70 }, maxZoom: 14, duration: 1200 },
+    );
+    const bpm = 100;
+    const lead = await playCityReplay('city-replay', order.map((s) => ({ motif: s.dna.motif, profileId: s.dna.profileId })), bpm);
+    const offset = lead ?? 300;
+    order.forEach((_, i) => replayTimers.current.push(window.setTimeout(() => setReplay((r) => (r ? { ...r, shown: i + 1 } : r)), offset + (i * 60000) / bpm)));
+  }
+
+  function endReplay() {
+    replayTimers.current.forEach(clearTimeout);
+    replayTimers.current = [];
+    stopMusic();
+    setReplay(null);
+  }
 
   useEffect(() => {
     const focus = params.get('focus');
@@ -282,13 +377,48 @@ export default function CityPulse() {
         </div>
       )}
 
+      {!ready && !mapError && view === 'map' && (
+        <div className="paper-wash absolute inset-0 z-[580] grid place-items-center" role="status" aria-live="polite">
+          <div className="flex flex-col items-center gap-3 text-forest">
+            <WaveMark className="h-10 w-auto" animate />
+            <p className="font-display text-lg font-bold">Munich is waking up…</p>
+            <p className="text-xs text-muted">Painting the map and gathering today’s Sparks</p>
+          </div>
+        </div>
+      )}
+
+      {joinOpen && (
+        <div className="fixed inset-0 z-[1400] grid place-items-center bg-forest-2/60 p-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Join live" onClick={() => setJoinOpen(false)}>
+          <div className="sheet-in w-full max-w-sm space-y-4 rounded-[2rem] bg-cream p-7 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <p className="text-xs font-semibold tracking-[0.18em] text-gold-2 uppercase">Join live</p>
+            <h2 className="font-display text-2xl leading-tight font-bold text-forest">Scan, leave a Spark, watch it land here</h2>
+            <div className="mx-auto w-fit rounded-3xl bg-white p-4 ring-1 ring-forest/10">
+              <QRCodeSVG value={`${location.origin}/spread/spark`} size={240} fgColor="#294D40" level="M" marginSize={1} title="QR code to join munison" />
+            </div>
+            <p className="text-sm text-muted">No account needed. Your Spark appears on this map in seconds, with its own melody.</p>
+            <button className="btn-ghost w-full" onClick={() => setJoinOpen(false)}>Close</button>
+          </div>
+        </div>
+      )}
+
       {/* Floating top bar: title, view switch and filters over the map. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[600] space-y-2 p-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
           <div className="glass pointer-events-auto flex items-baseline gap-2 rounded-full py-1.5 pr-3.5 pl-4">
             <h1 className="font-display text-base leading-none font-bold text-forest">CityPulse</h1>
             <span className="text-[11px] font-medium text-muted">{filtered.length} Sparks</span>
           </div>
+          <div className="flex-1" />
+          {view === 'map' && !replay && (
+            <button className="glass pointer-events-auto flex items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-semibold text-forest transition hover:bg-white" onClick={() => void startReplay()}>
+              <Icon name="play" className="h-3.5 w-3.5 text-gold-2" />
+              Watch Munich smile
+            </button>
+          )}
+          <button className="glass pointer-events-auto hidden items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-semibold text-forest transition hover:bg-white md:flex" onClick={() => setJoinOpen(true)}>
+            <Icon name="spread" className="h-3.5 w-3.5 text-gold-2" />
+            Join live
+          </button>
           <div className="glass pointer-events-auto flex rounded-full p-1" role="group" aria-label="View">
             {(['map', 'list'] as const).map((v) => (
               <button key={v} className={`grid h-8 w-8 place-items-center rounded-full transition ${view === v ? 'bg-forest text-cream' : 'text-forest'}`} aria-pressed={view === v} aria-label={`${v} view`} title={v === 'map' ? 'Map' : 'List'} onClick={() => setView(v)}>
@@ -346,8 +476,31 @@ export default function CityPulse() {
             </button>
           </div>
 
+          {replay && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-8 z-[650] flex justify-center px-3">
+              <div className="sheet-in pointer-events-auto flex max-w-md items-center gap-3 rounded-3xl bg-forest/95 py-3 pr-3 pl-4 text-cream shadow-2xl">
+                <div className="min-w-0">
+                  <p className="font-display text-lg leading-tight font-bold">
+                    {replay.shown < replay.order.length ? `${replay.shown} kind act${replay.shown === 1 ? '' : 's'}` : 'This is Munich today.'}
+                  </p>
+                  <p className="text-xs text-cream/75">
+                    {replay.shown < replay.order.length
+                      ? `${new Set(replay.order.slice(0, replay.shown).map((s) => placeLabel(s))).size} places, each with its own melody`
+                      : `${replay.order.length} Sparks, ${allLinks(replay.order).length} ripples. Every one is a melody.`}
+                  </p>
+                </div>
+                {replay.shown >= replay.order.length ? (
+                  <button className="btn-gold shrink-0 !px-4 !py-2 text-sm" onClick={() => { endReplay(); setPickMode(true); }}>Add yours</button>
+                ) : null}
+                <button className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-cream/70 hover:bg-white/10 hover:text-cream" onClick={endReplay} aria-label="End replay">
+                  <Icon name="close" className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Bottom: action button and a swipeable strip of the latest Sparks. */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-7 z-[600] space-y-2.5 md:right-16 md:bottom-8 md:flex md:flex-row-reverse md:items-center md:gap-3 md:space-y-0 md:pl-3">
+          <div className={`pointer-events-none absolute inset-x-0 bottom-7 z-[600] space-y-2.5 transition-opacity md:right-16 md:bottom-8 md:flex md:flex-row-reverse md:items-center md:gap-3 md:space-y-0 md:pl-3 ${replay ? 'invisible opacity-0' : ''}`}>
             <div className="flex justify-end px-3 md:shrink-0 md:px-0">
               <button className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-gold px-4 py-2.5 text-sm font-semibold text-forest-2 shadow-[0_8px_20px_-8px_rgba(185,132,42,0.9)] transition hover:-translate-y-0.5" onClick={() => setPickMode(true)}>
                 <Icon name="spread" className="h-4 w-4" />

@@ -328,3 +328,23 @@ body {
   mix-blend-mode: multiply;
   opacity: 0.14;
 }
+/* Shown while the illustrated map loads: soft watercolour washes on paper. */
+.paper-wash {
+  background:
+    radial-gradient(60% 45% at 30% 35%, rgba(54, 188, 214, 0.28), transparent 70%),
+    radial-gradient(50% 40% at 72% 62%, rgba(159, 216, 143, 0.32), transparent 70%),
+    radial-gradient(40% 35% at 60% 25%, rgba(221, 166, 61, 0.18), transparent 70%),
+    #f6f2e7;
+  animation: wash-breathe 3s ease-in-out infinite alternate;
+}
+@keyframes wash-breathe {
+  to {
+    background-position: 0 0, 0 0, 0 0;
+    filter: saturate(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper-wash {
+    animation: none;
+  }
+}

@@ -289,6 +289,28 @@ export async function playHeartbeat(key: string, arr: HeartbeatArrangement): Pro
   finishAfter(arr.totalBeats * spb + 3, key);
 }
 
+// The city replay: every Spark plays a short phrase of its own melody as its pin appears,
+// and the band grows under it (a warm bed first, then each soundscape's beat after a third).
+export async function playCityReplay(key: string, items: { motif: number[]; profileId: string }[], bpm = 100): Promise<number | null> {
+  const ready = await prepare(key);
+  if (!ready) return null;
+  const { T, out } = ready;
+  const spb = 60 / bpm;
+  const start = T.now() + 0.15;
+  const total = Math.max(8, Math.ceil((items.length + 3) / 4) * 4);
+  const verb = new T.Freeverb({ roomSize: 0.75, dampening: 2800, wet: 0.3 }).connect(out);
+  disposables.push(verb);
+  scheduleBacking(T, getProfile('default'), verb, start, total, spb, 'base');
+  const third = Math.floor(items.length / 3 / 4) * 4;
+  if (items.length >= 6) scheduleBacking(T, { ...getProfile('default'), pad: 'none' }, verb, start + third * spb, total - third, spb, 'all');
+  const lead = new T.Volume(-2).connect(verb);
+  disposables.push(lead);
+  items.forEach((it, i) => scheduleMotif(T, getProfile(it.profileId), lead, { motif: it.motif.slice(0, 3), durations: [0.25, 0.25, 0.5] }, start + i * spb, spb));
+  setState({ status: 'playing', key });
+  finishAfter(total * spb + 3, key);
+  return (start - T.now()) * 1000;
+}
+
 // Chords that sit well under C major pentatonic motifs, one per bar.
 const SONG_CHORDS = [
   ['C3', 'E3', 'G3', 'C4'],
