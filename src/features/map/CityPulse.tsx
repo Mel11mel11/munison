@@ -347,15 +347,15 @@ export default function CityPulse() {
           </div>
 
           {/* Bottom: action button and a swipeable strip of the latest Sparks. */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-7 z-[600] space-y-2.5">
-            <div className="flex justify-end px-3">
+          <div className="pointer-events-none absolute inset-x-0 bottom-7 z-[600] space-y-2.5 md:right-16 md:bottom-8 md:flex md:flex-row-reverse md:items-center md:gap-3 md:space-y-0 md:pl-3">
+            <div className="flex justify-end px-3 md:shrink-0 md:px-0">
               <button className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-gold px-4 py-2.5 text-sm font-semibold text-forest-2 shadow-[0_8px_20px_-8px_rgba(185,132,42,0.9)] transition hover:-translate-y-0.5" onClick={() => setPickMode(true)}>
                 <Icon name="spread" className="h-4 w-4" />
                 Leave a Spark
               </button>
             </div>
             {recentCards.length > 0 && (
-              <div className="no-scrollbar pointer-events-auto flex snap-x snap-mandatory gap-2 overflow-x-auto px-3 pb-1" aria-label="Latest Sparks">
+              <div className="no-scrollbar pointer-events-auto flex snap-x snap-mandatory gap-2 overflow-x-auto px-3 pb-1 md:min-w-0 md:flex-1 md:px-0 md:[mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)]" aria-label="Latest Sparks">
                 {recentCards.map((s) => (
                   <button key={s.id} className="glass flex w-[15.5rem] shrink-0 snap-start items-center gap-2.5 rounded-2xl p-2 pr-3 text-left transition hover:bg-white" onClick={() => focusSpark(s)}>
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white ring-2 ring-white" style={{ background: CATEGORY_COLOR[s.category] }}>
