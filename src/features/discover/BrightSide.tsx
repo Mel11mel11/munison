@@ -6,7 +6,7 @@ import { Empty, ErrorBox, PageHeader, formatDate } from '../../components/ui';
 import { WithIcon } from '../../components/NavIcons';
 
 export function BrightSide() {
-  const { stories, newsUpdated, newsError, mode } = useApp();
+  const { stories, newsUpdated, newsError } = useApp();
   const [cat, setCat] = useState<string | null>(null);
   const shown = cat ? stories.filter((s) => s.category === cat) : stories;
   const usedCats = CATEGORIES.filter((c) => stories.some((s) => s.category === c.id));
@@ -15,12 +15,15 @@ export function BrightSide() {
   return (
     <div>
       <PageHeader kicker="BrightSide" title="There’s always a brighter side.">
-        Real, sourced positive stories from Munich, picked by the Positivity Radar. Every card links to the original.
+        <span className="inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-xs font-medium text-muted ring-1 ring-forest/10">
+          <span className="relative flex h-2 w-2" aria-hidden>
+            {!stale && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#5E8C61] opacity-60 motion-reduce:animate-none" />}
+            <span className={`relative inline-flex h-2 w-2 rounded-full ${stale ? 'bg-gold' : 'bg-[#5E8C61]'}`} />
+          </span>
+          Last updated {formatDate(newsUpdated)}
+          {stale && <span className="text-gold-2">· may be out of date</span>}
+        </span>
       </PageHeader>
-      <div className="mb-4 rounded-2xl bg-sky/10 p-3 text-xs text-ink/80 ring-1 ring-sky/20">
-        {mode === 'local' || stories.every((s) => s.source === 'verified_cache') ? 'Verified cached stories' : 'Live Positivity Radar feed'} · last updated {formatDate(newsUpdated)}
-        {stale && ' · this feed may be out of date'}. Summaries and missions are AI-assisted and checked against the source; open the original for full details.
-      </div>
       {newsError && <ErrorBox message={`Couldn’t refresh news: ${newsError}`} onRetry={() => location.reload()} />}
       <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
         <button className="chip" aria-pressed={cat === null} onClick={() => setCat(null)}>
