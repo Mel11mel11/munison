@@ -9,6 +9,7 @@ import { MotifViz, PlayButton } from '../../components/MotifPlayer';
 import { buildSpark } from './compose';
 import type { Category } from '../music/dna';
 import { WithIcon } from '../../components/NavIcons';
+import { buzz } from '../../lib/haptics';
 
 export function PassItOn() {
   const { toast } = useApp();
@@ -39,6 +40,7 @@ export function PassItOn() {
         const m = moderateText(text);
         if (!m.ok) throw new Error(m.reason);
         setGift(await backend.createQrGift({ spark: { ...spark, text: m.text } }));
+        buzz(25);
       } else {
         if (!sparkId) throw new Error('Choose one of your Sparks first.');
         setGift(await backend.createQrGift({ sparkId }));

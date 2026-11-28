@@ -8,6 +8,7 @@ import { MotifViz, PlayButton } from '../../components/MotifPlayer';
 import { buildSpark } from './compose';
 import type { Category } from '../music/dna';
 import { Icon, WithIcon } from '../../components/NavIcons';
+import { buzz } from '../../lib/haptics';
 
 const PROMPTS = ['You are doing better than you think.', 'Something small that made me smile today…', 'A wish for whoever reads this…'];
 
@@ -30,6 +31,7 @@ export function DearStranger() {
     try {
       await backend.sendRandomGift({ ...spark, text: m.text });
       setSent(true);
+      buzz([20, 40, 30]);
       toast('Your message is on its way 💌');
     } catch (e) {
       setError(errorMessage(e));

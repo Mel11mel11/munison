@@ -8,6 +8,7 @@ import { HeartbeatButton } from '../../components/MotifPlayer';
 import { playMotif } from '../music/engine';
 import { pickDaily } from '../missions/pick';
 import { WaveMark } from '../../components/Brand';
+import { openWelcome } from '../../components/Welcome';
 import { MySongCard, useMySongInput } from '../ripple/MySong';
 import { Icon, WithIcon } from '../../components/NavIcons';
 
@@ -34,6 +35,9 @@ export function Home() {
         <p className="text-xs font-semibold tracking-[0.2em] text-gold uppercase">Happiness is contagious</p>
         <h1 className="mt-2 font-display text-4xl leading-[1.05] font-bold md:text-5xl">Good things are happening.</h1>
         <p className="mt-3 max-w-md text-cream/80">Different people. Different neighbourhoods. Different rhythms. One city in unison.</p>
+        <button className="mt-2 text-sm font-semibold text-gold underline underline-offset-4" onClick={openWelcome}>
+          How does munison work?
+        </button>
         <div className="mt-5 flex flex-wrap gap-2">
           <Link to="/mail" className="btn bg-cream text-forest"><WithIcon icon="discover">I need a little joy{unread > 0 ? ` (${unread})` : ''}</WithIcon></Link>
           <button onClick={surprise} className="btn bg-cream/10 text-cream ring-1 ring-cream/30"><WithIcon icon="dice">Surprise me, Munich</WithIcon></button>

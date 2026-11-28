@@ -10,6 +10,17 @@ import { getProfile } from '../../data/soundscapes';
 import { buildSpark, type PlaceChoice } from './compose';
 import type { Category, Emotion, HappinessDNA } from '../music/dna';
 import { Icon, WithIcon } from '../../components/NavIcons';
+import { buzz } from '../../lib/haptics';
+
+const LAST_PLACE_KEY = 'munison-last-place';
+function readLastPlace(): PlaceChoice | null {
+  try {
+    const raw = localStorage.getItem(LAST_PLACE_KEY);
+    return raw ? (JSON.parse(raw) as PlaceChoice) : null;
+  } catch {
+    return null;
+  }
+}
 
 interface Props {
   initialKind?: SparkKind;
@@ -28,7 +39,9 @@ export function SparkComposer({ initialKind = 'helped', missionId = null, parent
   const [category, setCategory] = useState<Category>(SPARK_KINDS.find((k) => k.id === initialKind)?.category ?? 'kindness');
   const [emotion, setEmotion] = useState<Emotion | null>(null);
   const [text, setText] = useState('');
-  const [place, setPlace] = useState<PlaceChoice | null>(initialPlace);
+  // Most people share from the same few places, so the last one is offered again.
+  const [place, setPlace] = useState<PlaceChoice | null>(() => initialPlace ?? readLastPlace());
+  const [showMore, setShowMore] = useState(false);
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,6 +63,14 @@ export function SparkComposer({ initialKind = 'helped', missionId = null, parent
     try {
       const s = await backend.createSpark({ ...preview, text: m.text });
       setPublished(s);
+      buzz([20, 40, 30]);
+      if (place) {
+        try {
+          localStorage.setItem(LAST_PLACE_KEY, JSON.stringify(place));
+        } catch {
+          /* not remembered this time */
+        }
+      }
       await Promise.all([refreshSparks(), missionId ? refreshMissions() : Promise.resolve()]);
       toast(visibility === 'public' ? 'Your Spark is on the map ✨' : 'Saved privately ✨');
       onDone?.(s);
@@ -89,6 +110,9 @@ export function SparkComposer({ initialKind = 'helped', missionId = null, parent
       </div>
     );
 
+  const missing = !text.trim() ? 'Write a sentence first' : needsPlace ? 'Choose a place' : visibility === 'public' && !consent ? 'Tick “show publicly” to share' : null;
+  const kinds = SPARK_KINDS.filter((k) => k.id !== 'mission' || missionId);
+
   return (
     <form
       className="space-y-5"
@@ -100,17 +124,20 @@ export function SparkComposer({ initialKind = 'helped', missionId = null, parent
       {parent && (
         <div className="rounded-2xl bg-gold/10 p-3 text-sm ring-1 ring-gold/30">
           <span className="font-semibold text-gold-2">Inspired by:</span> “{parent.text}”
-          <p className="mt-1 text-xs text-muted">Your Spark will be linked to it in the Ripple Effect and inherit its opening notes.</p>
+          <p className="mt-1 text-xs text-muted">Your Spark will be linked to it and carry its opening notes.</p>
         </div>
       )}
-      <fieldset>
-        <legend className="label">What happened?</legend>
-        <div className="flex flex-wrap gap-2">
-          {SPARK_KINDS.filter((k) => k.id !== 'mission' || missionId).map((k) => (
+
+      <section className="space-y-3">
+        <label className="block font-display text-xl font-bold text-forest" htmlFor="spark-text">
+          What good thing happened?
+        </label>
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Kind of Spark">
+          {kinds.map((k) => (
             <button
               type="button"
               key={k.id}
-              className="chip"
+              className="chip shrink-0"
               aria-pressed={kind === k.id}
               onClick={() => {
                 setKind(k.id);
@@ -121,80 +148,93 @@ export function SparkComposer({ initialKind = 'helped', missionId = null, parent
             </button>
           ))}
         </div>
-      </fieldset>
-      <div>
-        <label className="label" htmlFor="spark-text">
-          Tell it in a sentence
-        </label>
-        <textarea id="spark-text" className="input min-h-28" maxLength={MAX_TEXT} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Helped someone carry groceries up the stairs." />
-        <div className="mt-1 flex justify-between text-xs text-muted">
-          <span>{check && !check.ok ? <span className="text-rose">{check.reason}</span> : 'No names of strangers, addresses, faces or contact details.'}</span>
-          <span>
+        <textarea
+          id="spark-text"
+          className="input min-h-28 text-lg"
+          maxLength={MAX_TEXT}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="e.g. Helped someone carry groceries up the stairs."
+          autoFocus
+        />
+        <div className="flex justify-between gap-3 text-xs text-muted">
+          <span>{check && !check.ok ? <span className="text-rose">{check.reason}</span> : 'No names, faces, addresses or contact details.'}</span>
+          <span className={text.length > MAX_TEXT - 30 ? 'text-rose' : ''}>
             {text.length}/{MAX_TEXT}
           </span>
         </div>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="label" htmlFor="spark-cat">
-            Category
-          </label>
-          <select id="spark-cat" className="input" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
-            {CATEGORIES.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <span className="label">How did it feel? (optional)</span>
-          <div className="flex flex-wrap gap-1.5">
-            {EMOTIONS.map((em) => (
-              <button type="button" key={em.id} className="chip" aria-pressed={emotion === em.id} onClick={() => setEmotion(emotion === em.id ? null : em.id)}>
-                {em.label}
+      </section>
+
+      <section className="space-y-2">
+        <span className="block font-display text-xl font-bold text-forest">{visibility === 'public' ? 'Where?' : 'Where? (optional)'}</span>
+        {allowPrivate && (
+          <div className="flex rounded-full bg-forest/5 p-1" role="group" aria-label="Who can see it">
+            {(['public', 'private'] as const).map((v) => (
+              <button key={v} type="button" className={`flex-1 rounded-full px-3 py-2 text-sm font-semibold transition ${visibility === v ? 'bg-forest text-cream shadow' : 'text-forest'}`} aria-pressed={visibility === v} onClick={() => setVisibility(v)}>
+                <WithIcon icon={v === 'public' ? 'globe' : 'lock'}>{v === 'public' ? 'On the map' : 'Only me'}</WithIcon>
               </button>
             ))}
           </div>
-        </div>
-      </div>
-      {allowPrivate && (
-        <fieldset>
-          <legend className="label">Who can see it?</legend>
-          <div className="flex gap-2">
-            <button type="button" className="chip" aria-pressed={visibility === 'public'} onClick={() => setVisibility('public')}>
-              <WithIcon icon="globe">Public on CityPulse</WithIcon>
-            </button>
-            <button type="button" className="chip" aria-pressed={visibility === 'private'} onClick={() => setVisibility('private')}>
-              <WithIcon icon="lock">Only me</WithIcon>
-            </button>
-          </div>
-        </fieldset>
-      )}
-      <div>
-        <span className="label">{visibility === 'public' ? 'Public place' : 'Place (optional, sets the sound)'}</span>
+        )}
         <PlacePicker value={place} onChange={setPlace} />
-      </div>
+      </section>
 
-      <div className="card p-4">
-        <p className="label">Preview</p>
-        <p className="text-ink">{text || <span className="text-muted">Your words appear here.</span>}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-4">
-          <PlayButton playKey={`preview-${draftId}`} motif={preview.dna} profileId={preview.dna.profileId} label="Your Happiness DNA" />
-          <MotifViz motif={preview.dna.motif} durations={preview.dna.durations} color={profile.color} highlight={parent ? Math.min(4, preview.dna.motif.length - 1) : 0} />
-        </div>
-      </div>
+      <section>
+        <button type="button" className="flex w-full items-center justify-between rounded-2xl bg-forest/5 px-4 py-3 text-left text-sm font-semibold text-forest" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>
+          <span>More details (optional)</span>
+          <span className={`transition ${showMore ? 'rotate-90' : ''}`}>
+            <Icon name="arrow" className="h-4 w-4" />
+          </span>
+        </button>
+        {showMore && (
+          <div className="sheet-in mt-3 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="spark-cat">
+                Category
+              </label>
+              <select id="spark-cat" className="input" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
+                {CATEGORIES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <span className="label">How did it feel?</span>
+              <div className="flex flex-wrap gap-1.5">
+                {EMOTIONS.map((em) => (
+                  <button type="button" key={em.id} className="chip" aria-pressed={emotion === em.id} onClick={() => setEmotion(emotion === em.id ? null : em.id)}>
+                    {em.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-muted">Changes how your melody is played.</p>
+            </div>
+          </div>
+        )}
+      </section>
 
       {visibility === 'public' && (
-        <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" className="mt-1 h-5 w-5 accent-forest" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-          <span>I agree this Spark is shown publicly on the map (text, approximate place, time). It’s labelled community-reported; no proof is needed. I can delete it later.</span>
+        <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-white/70 p-3 text-sm ring-1 ring-forest/10">
+          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-forest" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          <span>
+            <strong className="text-forest">Show publicly on the map.</strong> Text, rough place and time, never your name. You can delete it anytime.
+          </span>
         </label>
       )}
       {error && <ErrorBox message={error} />}
-      <button type="submit" className="btn-primary w-full" disabled={busy || !text}>
-        {busy ? 'Lighting your Spark…' : visibility === 'public' ? <WithIcon icon="spread">Leave a Spark</WithIcon> : <WithIcon icon="lock">Save privately</WithIcon>}
-      </button>
+
+      {/* Sticky action bar: hear the melody and share, always in reach on a phone. */}
+      <div className="glass sticky bottom-[calc(5.75rem+var(--safe-bottom))] z-10 -mx-1 flex items-center gap-3 rounded-3xl p-2 md:bottom-4">
+        <PlayButton playKey={`preview-${draftId}`} motif={preview.dna} profileId={preview.dna.profileId} size="md" />
+        <div className="hidden min-w-0 flex-1 sm:block">
+          <MotifViz motif={preview.dna.motif} durations={preview.dna.durations} color={profile.color} highlight={parent ? Math.min(4, preview.dna.motif.length - 1) : 0} />
+        </div>
+        <button type="submit" className="btn-primary flex-1 sm:flex-none" disabled={busy || !!missing}>
+          {busy ? 'Lighting your Spark…' : missing ? missing : visibility === 'public' ? <WithIcon icon="spread">Leave a Spark</WithIcon> : <WithIcon icon="lock">Save privately</WithIcon>}
+        </button>
+      </div>
     </form>
   );
 }

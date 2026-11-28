@@ -5,6 +5,7 @@ import { usePlayer } from './MotifPlayer';
 import { getVolume, setMuted, setVolume, stop } from '../features/music/engine';
 import { ErrorBox, Spinner } from './ui';
 import { Logo } from './Brand';
+import { Welcome } from './Welcome';
 import { Icon, NavIcon, type NavIconName } from './NavIcons';
 
 const NAV = [
@@ -166,6 +167,7 @@ export function Layout() {
         </ul>
       </nav>
 
+      <Welcome />
       <NowPlaying />
       <div className="pointer-events-none fixed inset-x-0 top-3 z-[1300] flex flex-col items-center gap-2 px-4" aria-live="polite">
         {toasts.map((t) => (

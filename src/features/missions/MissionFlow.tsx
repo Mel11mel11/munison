@@ -7,6 +7,7 @@ import { SparkComposer } from '../spread/SparkComposer';
 import { categoryMeta } from '../discover/StoryCard';
 import { DISTRICT_BY_CODE } from '../../lib/geo/places';
 import { Icon, WithIcon } from '../../components/NavIcons';
+import { buzz } from '../../lib/haptics';
 
 type Step = 'view' | 'accepted' | 'record';
 
@@ -27,6 +28,7 @@ export function MissionFlow() {
     setError(null);
     try {
       const r = await backend.completeMission(mission!.id);
+      buzz([20, 40, 30]);
       await refreshMissions();
       toast(r.alreadyCompleted ? 'Already marked as done ✓' : 'Wonderful! Marked as done ✓');
       setStep('record');

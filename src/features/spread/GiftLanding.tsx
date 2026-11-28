@@ -6,6 +6,7 @@ import { WaveMark, Wordmark } from '../../components/Brand';
 import { ErrorBox, Spinner } from '../../components/ui';
 import { MotifViz, PlayButton } from '../../components/MotifPlayer';
 import { Icon, WithIcon, type IconName } from '../../components/NavIcons';
+import { buzz } from '../../lib/haptics';
 
 const MESSAGES: Record<string, { icon: IconName; title: string; body: string }> = {
   invalid: { icon: 'warn', title: 'This gift link doesn’t work', body: 'It may be mistyped or incomplete. Ask the sender to share the link again.' },
@@ -31,6 +32,7 @@ export function GiftLanding() {
     setBusy(true);
     try {
       setView(await backend.claimQrGift(token));
+      buzz([20, 40, 30]);
       await refreshInbox();
     } catch (e) {
       setError(errorMessage(e));

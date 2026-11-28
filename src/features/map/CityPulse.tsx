@@ -104,6 +104,21 @@ export default function CityPulse() {
   const [district, setDistrict] = useState<string | null>(null);
   const [pickMode, setPickMode] = useState(false);
   const [geoErr, setGeoErr] = useState<string | null>(null);
+  const [showHint, setShowHint] = useState(() => {
+    try {
+      return localStorage.getItem('munison-map-hint') !== '1';
+    } catch {
+      return false;
+    }
+  });
+  const dismissHint = () => {
+    setShowHint(false);
+    try {
+      localStorage.setItem('munison-map-hint', '1');
+    } catch {
+      /* hint returns next visit */
+    }
+  };
   const pickRef = useRef(pickMode);
   pickRef.current = pickMode;
 
@@ -203,7 +218,10 @@ export default function CityPulse() {
     if (!m || !ready) return;
     (m.getSource('links') as GeoJSONSource | undefined)?.setData(toLinks(filtered));
     markers.current.forEach((mk) => mk.remove());
-    markers.current = filtered.map((s) => new Marker({ element: bubbleElement(s, sizeBucket, () => setSelected(s)), anchor: 'bottom' }).setLngLat([s.lng!, s.lat!]).addTo(m));
+    markers.current = filtered.map((s) => new Marker({ element: bubbleElement(s, sizeBucket, () => {
+      setSelected(s);
+      setShowHint(false);
+    }), anchor: 'bottom' }).setLngLat([s.lng!, s.lat!]).addTo(m));
   }, [filtered, ready, sizeBucket]);
 
   useEffect(() => {
@@ -231,6 +249,7 @@ export default function CityPulse() {
   }
 
   const focusSpark = (s: PublicSpark) => {
+    dismissHint();
     map.current?.flyTo({ center: [s.lng!, s.lat!], zoom: 15.5, duration: 1400 });
     setSelected(s);
   };
@@ -301,6 +320,16 @@ export default function CityPulse() {
         {pickMode && (
           <div className="pointer-events-auto rounded-2xl bg-forest p-3 text-center text-sm text-cream shadow-lg">
             Tap the map where it happened (rounded to ~100 m). <button className="ml-2 underline" onClick={() => setPickMode(false)}>Cancel</button>
+          </div>
+        )}
+        {showHint && view === 'map' && !pickMode && (
+          <div className="pointer-events-auto flex items-start gap-3 rounded-2xl bg-forest p-3 text-sm text-cream shadow-lg">
+            <span className="flex-1">
+              <strong>Tap a pin</strong> to read a Spark and hear its melody. Tap a drawn landmark to fly there, or an area for its sound.
+            </span>
+            <button className="rounded-full px-2 text-cream/80 hover:text-cream" onClick={dismissHint} aria-label="Got it">
+              <Icon name="close" className="h-4 w-4" />
+            </button>
           </div>
         )}
         {geoErr && <div className="pointer-events-auto"><ErrorBox message={geoErr} /></div>}

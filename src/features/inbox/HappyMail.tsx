@@ -7,6 +7,7 @@ import { MotifViz, PlayButton } from '../../components/MotifPlayer';
 import { playMotif } from '../music/engine';
 import { moderateText } from '../../lib/moderation';
 import { Icon, WithIcon } from '../../components/NavIcons';
+import { buzz } from '../../lib/haptics';
 
 const DISMISSED_KEY = 'munison-dismissed';
 function loadDismissed(): Set<string> {
@@ -117,6 +118,7 @@ function GiftSheet({ gift, onClose, onDismiss, onChanged, toast }: { gift: Inbox
     setBusy(true);
     try {
       await backend.react(gift.giftId, type, type ? text.trim() || null : null);
+      if (type) buzz(25);
       await onChanged();
       toast(type ? 'SmileBack sent. They’ll see it, but not who you are.' : 'Reaction removed');
     } catch (e) {
