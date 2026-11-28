@@ -1,17 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import L from 'leaflet';
+import { Map as MLMap, Marker, setWorkerUrl, type GeoJSONSource, type MapMouseEvent } from 'maplibre-gl';
+import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import type { FeatureCollection } from 'geojson';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { useApp } from '../../lib/store';
-import { CATEGORIES, type PublicSpark } from '../../lib/db';
+import { useApp, errorMessage } from '../../lib/store';
+import { backend, CATEGORIES, type PublicSpark } from '../../lib/db';
 import { DISTRICT_BY_CODE, REGION_BOUNDS, MUNICH_CENTER, isLandkreis, resolveProfile, placeLabel } from '../../lib/geo/places';
-import { Icon, WithIcon } from '../../components/NavIcons';
 import { getProfile } from '../../data/soundscapes';
 import { kindMeta, SparkCard } from '../../components/SparkCard';
-import { Sheet, ErrorBox } from '../../components/ui';
+import { Sheet, ErrorBox, timeAgo } from '../../components/ui';
 import { PlayButton } from '../../components/MotifPlayer';
-import { backend } from '../../lib/db';
-import { errorMessage } from '../../lib/store';
+import { Icon, WithIcon } from '../../components/NavIcons';
+import { loadMunisonStyle } from './mapStyle';
+import { TEXTURES } from './textures';
+import { LANDMARK_ART } from './landmarkArt';
+
+// The worker is a standalone file; point MapLibre at it so bundling doesn't break its relative URL.
+setWorkerUrl(mapWorkerUrl);
 
 type TimeFilter = 'all' | '24h' | '7d';
 
@@ -25,35 +32,70 @@ export const CATEGORY_COLOR: Record<string, string> = {
   'self-care': '#4D9C9C',
 };
 
-// Teardrop pin in the category colour with the kind's line icon inside. Every Spark keeps its own pin
-// at every zoom level; pins only shrink when zoomed out instead of merging into number bubbles.
-function sparkIcon(s: PublicSpark, zoom: number) {
-  const scale = zoom <= 10 ? 0.62 : zoom <= 12 ? 0.8 : 1;
-  const w = Math.round(32 * scale);
-  const h = Math.round(42 * scale);
+const RECENT_MS = 24 * 3600_000;
+const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sizeFor = (zoom: number) => (zoom < 11 ? 24 : zoom < 13 ? 32 : 38);
+const landmarkScale = (zoom: number) => Math.max(0.45, Math.min(1.35, 0.45 + (zoom - 11) * 0.3));
+
+// Round "bubble" marker in the category colour with the kind's line icon. Every Spark keeps its own
+// bubble at every zoom level; bubbles only shrink when zoomed out instead of merging into numbers.
+function bubbleElement(s: PublicSpark, size: number, onClick: () => void): HTMLElement {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'spark-marker-btn';
+  el.setAttribute('aria-label', `${kindMeta(s.kind).label}: ${s.text}`);
   const color = CATEGORY_COLOR[s.category] ?? '#294D40';
+  const recent = Date.now() - Date.parse(s.createdAt) < RECENT_MS;
+  const cls = ['lolli', recent && 'recent', s.isDemo && 'demo', s.isMine && 'mine'].filter(Boolean).join(' ');
   const icon = renderToStaticMarkup(<Icon name={kindMeta(s.kind).icon} className="h-full w-full" />);
-  const ring = s.isMine ? '#294D40' : '#ffffff';
-  const html = `<div class="spark-pin" style="width:${w}px;height:${h}px">
-    <svg viewBox="0 0 32 42" width="${w}" height="${h}" aria-hidden="true">
-      <path d="M16 41C16 41 2.5 25.5 2.5 15.5a13.5 13.5 0 0 1 27 0C29.5 25.5 16 41 16 41Z" fill="${color}" stroke="${ring}" stroke-width="${s.isMine ? 3 : 2}" ${s.isDemo ? 'stroke-dasharray="4 3"' : ''}/>
-      <circle cx="16" cy="15.5" r="9.5" fill="#FAF8F2"/>
-    </svg>
-    <span class="spark-pin-icon" style="color:${color}">${icon}</span>
-  </div>`;
-  return L.divIcon({ className: '', html, iconSize: [w, h], iconAnchor: [w / 2, h - 1] });
+  el.innerHTML = `<div class="${cls}" style="--c:${color};--s:${size}px"><span class="lolli-ring"></span><span class="lolli-head">${icon}</span><span class="lolli-stem"></span><span class="lolli-foot"></span></div>`;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onClick();
+  });
+  return el;
 }
+
+// Ink-drawn landmark with a hand-lettered caption; tapping it flies in.
+function landmarkElement(a: (typeof LANDMARK_ART)[number], onClick: () => void): HTMLElement {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'landmark-art';
+  el.setAttribute('aria-label', a.name);
+  el.innerHTML = `${renderToStaticMarkup(
+    <svg viewBox={`0 0 ${a.w} ${a.h}`} width={a.w} height={a.h} aria-hidden="true">
+      {a.art}
+    </svg>,
+  )}<span class="landmark-caption">${a.name}</span>`;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onClick();
+  });
+  return el;
+}
+
+const toLinks = (sparks: PublicSpark[]): FeatureCollection => {
+  const byId = new Map(sparks.map((s) => [s.id, s]));
+  return {
+    type: 'FeatureCollection',
+    features: sparks.flatMap((s) => {
+      const p = s.parentId ? byId.get(s.parentId) : undefined;
+      // Ripple links only for explicit parent links where both ends are public.
+      return p ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: [[p.lng!, p.lat!], [s.lng!, s.lat!]] } }] : [];
+    }),
+  };
+};
 
 export default function CityPulse() {
   const { sparks, sparksError, refreshSparks, toast } = useApp();
   const nav = useNavigate();
   const [params] = useSearchParams();
   const mapEl = useRef<HTMLDivElement>(null);
-  const map = useRef<L.Map | null>(null);
-  const layer = useRef<L.LayerGroup | null>(null);
-  const districtLayer = useRef<L.GeoJSON | null>(null);
-  const landkreisLayer = useRef<L.GeoJSON | null>(null);
-  const [zoom, setZoom] = useState(12);
+  const map = useRef<MLMap | null>(null);
+  const markers = useRef<Marker[]>([]);
+  const [ready, setReady] = useState(false);
+  const [mapError, setMapError] = useState<string | null>(null);
+  const [sizeBucket, setSizeBucket] = useState(32);
   const [cat, setCat] = useState<string | null>(null);
   const [time, setTime] = useState<TimeFilter>('all');
   const [showDemo, setShowDemo] = useState(true);
@@ -79,163 +121,236 @@ export default function CityPulse() {
 
   useEffect(() => {
     if (!mapEl.current || map.current) return;
-    const m = L.map(mapEl.current, { center: MUNICH_CENTER, zoom: 12, minZoom: 9, maxBounds: L.latLngBounds(REGION_BOUNDS).pad(0.2), zoomControl: true, keyboard: true });
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Stadtbezirke: <a href="https://opendata.muenchen.de/">LH München</a> (dl-de/by-2-0) · Landkreise: OSM (ODbL)',
-    }).addTo(m);
-    m.on('zoomend', () => setZoom(m.getZoom()));
-    m.on('click', (e: L.LeafletMouseEvent) => {
-      if (!pickRef.current) return;
-      setPickMode(false);
-      nav(`/spread/spark?lat=${e.latlng.lat.toFixed(4)}&lng=${e.latlng.lng.toFixed(4)}`);
-    });
-    layer.current = L.layerGroup().addTo(m);
-    map.current = m;
-    fetch('/data/districts.geojson')
-      .then((r) => r.json())
-      .then((geo) => {
-        districtLayer.current = L.geoJSON(geo, {
-          style: () => ({ color: '#294D40', weight: 1, opacity: 0.35, fillColor: '#DDA63D', fillOpacity: 0.04 }),
-          onEachFeature: (f, lyr) => {
-            lyr.on('click', (e) => {
-              if (pickRef.current) return;
-              L.DomEvent.stopPropagation(e);
-              setDistrict(f.properties.code);
-            });
-            (lyr as L.Path).bindTooltip(f.properties.name, { sticky: true, direction: 'top', opacity: 0.85 });
-          },
-        }).addTo(m);
-        districtLayer.current.bringToBack();
+    let cancelled = false;
+    loadMunisonStyle()
+      .then((style) => {
+        if (cancelled || !mapEl.current) return;
+        const m = new MLMap({
+          container: mapEl.current,
+          style,
+          center: [MUNICH_CENTER[1], MUNICH_CENTER[0]],
+          zoom: reducedMotion() ? 12.8 : 11.2,
+          minZoom: 8.5,
+          maxZoom: 18,
+          maxBounds: [
+            [REGION_BOUNDS[0][1] - 0.4, REGION_BOUNDS[0][0] - 0.25],
+            [REGION_BOUNDS[1][1] + 0.4, REGION_BOUNDS[1][0] + 0.25],
+          ],
+          attributionControl: { compact: true },
+        });
+        map.current = m;
+        // Watercolour textures are painted on demand the first time the style asks for them.
+        m.on('styleimagemissing', (e) => {
+          const make = TEXTURES[e.id];
+          if (make && !m.hasImage(e.id)) m.addImage(e.id, make(), { pixelRatio: 2 });
+        });
+        const container = m.getContainer();
+        const applyZoom = () => {
+          const z = m.getZoom();
+          container.style.setProperty('--lm-scale', String(landmarkScale(z)));
+          container.classList.toggle('far', z < 11.3);
+        };
+        applyZoom();
+        m.on('zoom', applyZoom);
+        m.on('zoomend', () => setSizeBucket(sizeFor(m.getZoom())));
+        m.on('click', (e: MapMouseEvent) => {
+          if (pickRef.current) {
+            setPickMode(false);
+            nav(`/spread/spark?lat=${e.lngLat.lat.toFixed(4)}&lng=${e.lngLat.lng.toFixed(4)}`);
+            return;
+          }
+          const hit = m.queryRenderedFeatures(e.point, { layers: ['districts-fill', 'landkreise-fill'] })[0];
+          if (hit) setDistrict(String(hit.properties.code));
+        });
+        m.on('load', () => {
+          // The background layer never fires styleimagemissing, so every texture is added up front.
+          for (const [id, make] of Object.entries(TEXTURES)) if (!m.hasImage(id)) m.addImage(id, make(), { pixelRatio: 2 });
+          m.setPaintProperty('background', 'background-pattern', 'wc-land');
+          const firstLabel = m.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+          // Drawn trees over parks and woods.
+          m.addLayer({ id: 'park-trees', type: 'fill', source: 'openmaptiles', 'source-layer': 'park', minzoom: 12, paint: { 'fill-pattern': 'trees' } }, firstLabel);
+          m.addLayer({ id: 'wood-trees', type: 'fill', source: 'openmaptiles', 'source-layer': 'landcover', minzoom: 12, filter: ['in', ['get', 'class'], ['literal', ['wood', 'grass']]], paint: { 'fill-pattern': 'trees' } }, firstLabel);
+          // Area outlines: city districts as faint ink, Landkreise as a dashed ink line.
+          m.addSource('districts', { type: 'geojson', data: '/data/districts.geojson' });
+          m.addSource('landkreise', { type: 'geojson', data: '/data/landkreise.geojson' });
+          m.addLayer({ id: 'landkreise-fill', type: 'fill', source: 'landkreise', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.0001 } }, firstLabel);
+          m.addLayer({ id: 'landkreise-line', type: 'line', source: 'landkreise', paint: { 'line-color': '#1f2b2b', 'line-opacity': 0.45, 'line-width': 1.4, 'line-dasharray': [3, 2] } }, firstLabel);
+          m.addLayer({ id: 'districts-fill', type: 'fill', source: 'districts', paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.0001 } }, firstLabel);
+          m.addLayer({ id: 'districts-line', type: 'line', source: 'districts', paint: { 'line-color': '#1f2b2b', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.1, 13, 0.2], 'line-width': 0.8, 'line-dasharray': [1, 2] } }, firstLabel);
+          // Ripple links drawn like the railway lines on an illustrated city map.
+          m.addSource('links', { type: 'geojson', data: toLinks([]) });
+          m.addLayer({ id: 'links-casing', type: 'line', source: 'links', paint: { 'line-color': '#1f2b2b', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 5] } });
+          m.addLayer({ id: 'links', type: 'line', source: 'links', paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.6, 15, 2.8], 'line-dasharray': [1.4, 1.4] } });
+          for (const a of LANDMARK_ART)
+            new Marker({ element: landmarkElement(a, () => m.flyTo({ center: [a.lng, a.lat], zoom: 15.2, duration: 1400 })), anchor: 'bottom' }).setLngLat([a.lng, a.lat]).addTo(m);
+          setReady(true);
+          if (!reducedMotion()) m.flyTo({ zoom: 12.8, duration: 2400, curve: 1.2 });
+        });
       })
-      .catch(() => undefined);
-    fetch('/data/landkreise.geojson')
-      .then((r) => r.json())
-      .then((geo) => {
-        landkreisLayer.current = L.geoJSON(geo, {
-          style: () => ({ color: '#294D40', weight: 2, opacity: 0.75, dashArray: '8 6', fillColor: '#679CBA', fillOpacity: 0.06 }),
-          onEachFeature: (f, lyr) => {
-            lyr.on('click', (e) => {
-              if (pickRef.current) return;
-              L.DomEvent.stopPropagation(e);
-              setDistrict(f.properties.code);
-            });
-            (lyr as L.Path).bindTooltip(f.properties.name, { sticky: true, direction: 'top', opacity: 0.85 });
-          },
-        }).addTo(m);
-        landkreisLayer.current.bringToBack();
-      })
-      .catch(() => undefined);
+      .catch((e) => setMapError(errorMessage(e)));
     return () => {
-      m.remove();
+      cancelled = true;
+      markers.current.forEach((mk) => mk.remove());
+      markers.current = [];
+      map.current?.remove();
       map.current = null;
     };
   }, [nav]);
 
-  // District shading shows activity neutrally: more Sparks, warmer fill; empty districts stay plain.
+  // Sparks: heat layer, ripple links and one bubble per Spark.
   useEffect(() => {
-    if (!districtLayer.current) return;
-    const counts = new Map<string, number>();
-    filtered.forEach((s) => s.districtCode && counts.set(s.districtCode, (counts.get(s.districtCode) ?? 0) + 1));
-    districtLayer.current.setStyle((f) => ({ color: '#294D40', weight: 1, opacity: 0.35, fillColor: '#DDA63D', fillOpacity: 0.04 + Math.min(0.2, (counts.get(f?.properties.code) ?? 0) * 0.05) }));
-  }, [filtered]);
-
-  useEffect(() => {
-    const lg = layer.current;
-    if (!lg) return;
-    lg.clearLayers();
-    const byId = new Map(filtered.map((s) => [s.id, s]));
-    // Ripple edges only for explicit parent links where both ends are public.
-    for (const s of filtered) {
-      const p = s.parentId ? byId.get(s.parentId) : undefined;
-      if (p) L.polyline([[p.lat!, p.lng!], [s.lat!, s.lng!]], { color: '#DDA63D', weight: 2, dashArray: '4 6', opacity: 0.8 }).addTo(lg);
-    }
-    for (const s of filtered) {
-      L.marker([s.lat!, s.lng!], { icon: sparkIcon(s, zoom), title: `${kindMeta(s.kind).label}: ${s.text}`, keyboard: true, riseOnHover: true })
-        .on('click', () => setSelected(s))
-        .addTo(lg);
-    }
-  }, [filtered, zoom]);
+    const m = map.current;
+    if (!m || !ready) return;
+    (m.getSource('links') as GeoJSONSource | undefined)?.setData(toLinks(filtered));
+    markers.current.forEach((mk) => mk.remove());
+    markers.current = filtered.map((s) => new Marker({ element: bubbleElement(s, sizeBucket, () => setSelected(s)), anchor: 'bottom' }).setLngLat([s.lng!, s.lat!]).addTo(m));
+  }, [filtered, ready, sizeBucket]);
 
   useEffect(() => {
     const focus = params.get('focus');
-    if (!focus || !map.current) return;
+    if (!focus || !map.current || !ready) return;
     const s = sparks.find((x) => x.id === focus);
     if (s?.lat) {
-      map.current.setView([s.lat, s.lng!], 15);
+      map.current.flyTo({ center: [s.lng!, s.lat], zoom: 15.5, duration: 1400 });
       setSelected(s);
     }
-  }, [params, sparks]);
+  }, [params, sparks, ready]);
 
   useEffect(() => {
-    if (view === 'map') setTimeout(() => map.current?.invalidateSize(), 50);
+    if (view === 'map') setTimeout(() => map.current?.resize(), 50);
   }, [view]);
 
   function locate() {
     setGeoErr(null);
     if (!navigator.geolocation) return setGeoErr('Location isn’t available here; the map works fine without it.');
     navigator.geolocation.getCurrentPosition(
-      (p) => map.current?.setView([p.coords.latitude, p.coords.longitude], 14),
+      (p) => map.current?.flyTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 14.5, duration: 1400 }),
       () => setGeoErr('Location permission denied. No problem: explore the map by hand.'),
       { timeout: 8000, maximumAge: 600000 },
     );
   }
 
+  const focusSpark = (s: PublicSpark) => {
+    map.current?.flyTo({ center: [s.lng!, s.lat!], zoom: 15.5, duration: 1400 });
+    setSelected(s);
+  };
+
   const districtSparks = district ? sparks.filter((s) => s.districtCode === district || (s.lat && resolveProfile({ point: [s.lat, s.lng!] }).districtCode === district)) : [];
   const districtProfile = district ? getProfile(resolveProfile({ districtCode: district }).profileId) : null;
   const sample = districtSparks[0]?.dna ?? { motif: [0, 2, 3, 5, 3, 5], durations: [1, 0.5, 0.5, 1, 1, 2] };
+  const recentCards = [...filtered].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 12);
+  const chip = (active: boolean) => `glass pointer-events-auto shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition ${active ? '!bg-forest !text-cream' : 'text-forest hover:bg-white'}`;
 
   return (
-    <div className="relative flex h-[calc(100dvh-8.5rem)] flex-col md:h-screen">
-      <div className="z-[500] space-y-2 border-b border-forest/10 bg-cream/95 px-4 py-3 backdrop-blur">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h1 className="font-display text-2xl font-bold text-forest">CityPulse</h1>
-            <p className="text-xs text-muted">See Munich smile · {filtered.length} public Sparks shown · community-reported</p>
+    <div className="relative h-[calc(100dvh-8.5rem)] overflow-hidden bg-[#3f9db3] md:h-screen">
+      {/* MapLibre sets position:relative on its container, so the container sits inside an absolute wrapper. */}
+      <div className={`absolute inset-0 ${view === 'map' ? '' : 'invisible'}`}>
+        <div ref={mapEl} className="h-full w-full" aria-label="Map of Munich with public Sparks" />
+        <div className="paper-grain pointer-events-none absolute inset-0" aria-hidden />
+      </div>
+      {!ready && !mapError && view === 'map' && (
+        <div className="absolute inset-0 grid place-items-center">
+          <span className="relative flex h-5 w-5">
+            <span className="ripple-ring absolute inline-flex h-full w-full rounded-full bg-gold" />
+            <span className="relative inline-flex h-5 w-5 rounded-full bg-gold" />
+          </span>
+        </div>
+      )}
+
+      {view === 'list' && (
+        <div className="absolute inset-0 z-[550] space-y-3 overflow-y-auto bg-cream px-4 pt-36 pb-28">
+          {filtered.length ? filtered.map((s) => <SparkCard key={s.id} spark={s} compact />) : <p className="text-center text-muted">No Sparks match these filters yet.</p>}
+        </div>
+      )}
+
+      {/* Floating top bar: title, view switch and filters over the map. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-[600] space-y-2 p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="glass pointer-events-auto rounded-2xl px-4 py-2">
+            <h1 className="font-display text-lg leading-tight font-bold text-forest">CityPulse</h1>
+            <p className="text-[11px] text-muted">{filtered.length} Sparks · see Munich smile</p>
           </div>
-          <div className="flex gap-1">
-            <button className="chip" aria-pressed={view === 'map'} onClick={() => setView('map')}>Map</button>
-            <button className="chip" aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button>
+          <div className="glass pointer-events-auto flex rounded-full p-1" role="group" aria-label="View">
+            {(['map', 'list'] as const).map((v) => (
+              <button key={v} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${view === v ? 'bg-forest text-cream' : 'text-forest'}`} aria-pressed={view === v} onClick={() => setView(v)}>
+                {v}
+                <Icon name={v} className="h-3.5 w-3.5" />
+              </button>
+            ))}
           </div>
         </div>
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Filters">
-          <button className="chip shrink-0" aria-pressed={!cat} onClick={() => setCat(null)}>All</button>
+        <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 pb-1" role="group" aria-label="Filters">
+          <button className={chip(!cat)} aria-pressed={!cat} onClick={() => setCat(null)}>All</button>
           {CATEGORIES.map((c) => (
-            <button key={c.id} className="chip shrink-0" aria-pressed={cat === c.id} onClick={() => setCat(cat === c.id ? null : c.id)}>
-              <WithIcon icon={c.icon}>{c.label}</WithIcon>
+            <button key={c.id} className={chip(cat === c.id)} aria-pressed={cat === c.id} onClick={() => setCat(cat === c.id ? null : c.id)}>
+              <span className="inline-flex items-center gap-1.5">
+                {c.label}
+                <span className="grid h-4 w-4 place-items-center rounded-full text-white" style={{ background: CATEGORY_COLOR[c.id] }}>
+                  <Icon name={c.icon} className="h-2.5 w-2.5" />
+                </span>
+              </span>
             </button>
           ))}
-          <select className="chip shrink-0 bg-transparent" value={time} onChange={(e) => setTime(e.target.value as TimeFilter)} aria-label="Time range">
+          <select className={`${chip(time !== 'all')} appearance-none`} value={time} onChange={(e) => setTime(e.target.value as TimeFilter)} aria-label="Time range">
             <option value="all">Any time</option>
             <option value="24h">Last 24 h</option>
             <option value="7d">Last 7 days</option>
           </select>
-          <button className="chip shrink-0" aria-pressed={showDemo} onClick={() => setShowDemo(!showDemo)}>Demo Sparks</button>
+          <button className={chip(showDemo)} aria-pressed={showDemo} onClick={() => setShowDemo(!showDemo)}>Demo Sparks</button>
         </div>
+        {pickMode && (
+          <div className="pointer-events-auto rounded-2xl bg-forest p-3 text-center text-sm text-cream shadow-lg">
+            Tap the map where it happened (rounded to ~100 m). <button className="ml-2 underline" onClick={() => setPickMode(false)}>Cancel</button>
+          </div>
+        )}
+        {geoErr && <div className="pointer-events-auto"><ErrorBox message={geoErr} /></div>}
+        {mapError && <div className="pointer-events-auto"><ErrorBox message={`The map couldn’t load: ${mapError}. The list view still works.`} onRetry={() => location.reload()} /></div>}
+        {sparksError && <div className="pointer-events-auto"><ErrorBox message={sparksError} onRetry={refreshSparks} /></div>}
       </div>
 
-      {sparksError && <div className="p-3"><ErrorBox message={sparksError} onRetry={refreshSparks} /></div>}
+      {view === 'map' && (
+        <>
+          {/* Floating map controls. */}
+          <div className="absolute top-1/2 right-3 z-[600] flex -translate-y-1/2 flex-col gap-2">
+            <button className="glass grid h-11 w-11 place-items-center rounded-full text-xl leading-none text-forest transition hover:scale-105" onClick={() => map.current?.zoomIn()} aria-label="Zoom in">+</button>
+            <button className="glass grid h-11 w-11 place-items-center rounded-full text-xl leading-none text-forest transition hover:scale-105" onClick={() => map.current?.zoomOut()} aria-label="Zoom out">−</button>
+            <button className="glass grid h-11 w-11 place-items-center rounded-full text-forest transition hover:scale-105" onClick={locate} aria-label="Centre on my area (optional)">
+              <Icon name="locate" className="h-5 w-5" />
+            </button>
+          </div>
 
-      <div className={`relative flex-1 ${view === 'map' ? '' : 'hidden'}`}>
-        <div ref={mapEl} className="absolute inset-0" aria-label="Map of Munich with public Sparks" />
-        {pickMode && <div className="absolute inset-x-4 top-3 z-[600] rounded-2xl bg-forest p-3 text-center text-sm text-cream shadow-lg">Tap the map where it happened (rounded to ~100 m). <button className="ml-2 underline" onClick={() => setPickMode(false)}>Cancel</button></div>}
-        {geoErr && <div className="absolute inset-x-4 top-3 z-[600]"><ErrorBox message={geoErr} /></div>}
-        <div className="absolute right-3 bottom-4 z-[600] flex flex-col items-end gap-2">
-          <button className="grid h-11 w-11 place-items-center rounded-full bg-white shadow-md" onClick={locate} aria-label="Centre on my area (optional)"><Icon name="locate" className="h-5 w-5 text-forest" /></button>
-          <button className="btn-gold shadow-lg" onClick={() => setPickMode(true)}><WithIcon icon="spread">Leave a Spark here</WithIcon></button>
-        </div>
-        <div className="absolute bottom-4 left-3 z-[600] rounded-2xl bg-white/90 p-2 text-[11px] text-muted shadow">
-          <div className="flex items-center gap-1.5">Spark, colour = category <span className="inline-block h-3 w-2.5 rounded-t-full rounded-b-sm bg-gold" /></div>
-          <div className="flex items-center gap-1.5">Demo Spark <span className="inline-block h-3 w-2.5 rounded-t-full rounded-b-sm border border-dashed border-forest" /></div>
-          <div className="flex items-center gap-1.5">Ripple link <span className="inline-block w-4 border-t-2 border-dashed border-gold" /></div>
-          <div className="flex items-center gap-1.5">Landkreis border <span className="inline-block w-4 border-t border-dashed border-forest" /></div>
-        </div>
-      </div>
-
-      {view === 'list' && (
-        <div className="flex-1 space-y-3 overflow-y-auto p-4 pb-28">
-          {filtered.length ? filtered.map((s) => <SparkCard key={s.id} spark={s} compact />) : <p className="text-center text-muted">No Sparks match these filters yet.</p>}
-        </div>
+          {/* Bottom: action button and a swipeable strip of the latest Sparks. */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-7 z-[600] space-y-3">
+            <div className="flex justify-end px-3">
+              <button className="btn-gold pointer-events-auto shadow-[0_10px_24px_-8px_rgba(185,132,42,0.8)]" onClick={() => setPickMode(true)}>
+                <WithIcon icon="spread">Leave a Spark here</WithIcon>
+              </button>
+            </div>
+            {recentCards.length > 0 && (
+              <div className="no-scrollbar pointer-events-auto flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1">
+                {recentCards.map((s, i) => (
+                  <button key={s.id} className="flex w-56 shrink-0 snap-start flex-col overflow-hidden rounded-xl bg-[#fbf9f4] text-left shadow-[0_10px_24px_-10px_rgba(16,40,45,0.6)] ring-1 ring-black/5 transition hover:-translate-y-0.5" onClick={() => focusSpark(s)}>
+                    <span className="relative grid h-16 place-items-center overflow-hidden" style={{ background: `radial-gradient(circle at 30% 30%, ${CATEGORY_COLOR[s.category]}55, ${CATEGORY_COLOR[s.category]}cc)` }}>
+                      <span className="grid h-10 w-10 place-items-center rounded-full border-2 border-white text-white shadow" style={{ background: CATEGORY_COLOR[s.category] }}>
+                        <Icon name={kindMeta(s.kind).icon} className="h-5 w-5" />
+                      </span>
+                    </span>
+                    <span className="block px-3 pt-2 pb-3">
+                      <span className="line-clamp-2 font-[Oswald] text-[15px] leading-tight font-medium tracking-wide text-ink uppercase">
+                        <span className="text-[#9b8a7a]">{i + 1}. </span>
+                        {s.text}
+                      </span>
+                      <span className="mt-1 block truncate text-[11px] text-muted">
+                        {placeLabel(s)} · {timeAgo(s.createdAt)}
+                        {s.isDemo ? ' · demo' : ''}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
       )}
 
       <Sheet open={!!selected} onClose={() => setSelected(null)} title="A Spark in the city">

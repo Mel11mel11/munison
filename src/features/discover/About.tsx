@@ -31,7 +31,7 @@ export function About() {
         <ul className="list-disc space-y-1 pl-5">
           <li>BrightSide stories link to their original publishers, mostly the official <a className="underline" href="https://ru.muenchen.de/" target="_blank" rel="noreferrer">Rathaus Umschau</a> and <a className="underline" href="https://stadt.muenchen.de/" target="_blank" rel="noreferrer">stadt.muenchen.de</a>, plus Abendzeitung München’s good-news series <a className="underline" href="https://www.abendzeitung-muenchen.de/muenchen/das-ist-gut/" target="_blank" rel="noreferrer">“Das ist gut”</a>. Titles are translated from German; summaries and missions are AI-assisted and labelled.</li>
           <li>District boundaries: <a className="underline" href="https://opendata.muenchen.de/dataset/vablock_stadtbezirke_opendata" target="_blank" rel="noreferrer">Landeshauptstadt München, Open Data</a>, Datenlizenz Deutschland – Namensnennung 2.0.</li>
-          <li>Map tiles © OpenStreetMap contributors.</li>
+          <li>Map: <a className="underline" href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> vector tiles (© OpenMapTiles, data © OpenStreetMap contributors), repainted in MUNISON’s watercolour style. Landmark drawings are original illustrations.</li>
           <li>Landmark outlines (Olympiapark, Englischer Garten, Isar, Marienplatz, Glockenbachviertel) are hand-drawn approximations.</li>
           <li>Sparks and messages marked “Demo” are invented examples seeded for the prototype, not real reports.</li>
           <li>All music is generated live from original motifs (Tone.js / Web Audio). No samples.</li>

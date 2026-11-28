@@ -62,7 +62,7 @@ curl -X POST "$SUPABASE_URL/functions/v1/positivity-radar" -H "x-radar-secret: $
 - CityPulse covers Munich's 25 Stadtbezirke plus the seven surrounding Landkreise (München, Freising, Dachau, Ebersberg, Erding, Fürstenfeldbruck, Starnberg) and 26 towns such as Garching, Freising and Dachau. Landkreis boundaries come from OpenStreetMap (ODbL); town coordinates from OpenStreetMap/Nominatim.
 - Every Stadtbezirk and Landkreis has its own soundscape (lead instrument, rhythm, bass, harmony, tempo); a test enforces that no two are identical.
 - **Your song** (My Ripple, teaser on Discover) grows with every kind contribution: Sparks, completed Daily Goods, gifts received and SmileBacks all count the same. Layers unlock at 1, 3, 5, 8, 12 and 18 contributions (melody, bass, harmony, rhythm, echoes of received gifts, sparkles). The melody is made of your own Sparks' motifs, so every song is different.
-- Map pins are drawn per Spark (no number clusters) and shrink when zoomed out.
+- CityPulse is an illustrated, watercolour-style map: MapLibre GL with OpenFreeMap vector tiles (no API key) repainted at runtime with canvas-generated watercolour and tree textures, ink-drawn Munich landmarks, lollipop pins per Spark (no number clusters) and rail-style Ripple links.
 - Live Supabase update for this: `supabase/patches/2026-11-28-landkreise.sql` (idempotent).
 
 ## Data and sources
@@ -72,7 +72,7 @@ curl -X POST "$SUPABASE_URL/functions/v1/positivity-radar" -H "x-radar-secret: $
 - Each story has the original URL, publication date, the German title plus an English translation, an English summary and a ≤15-word verbatim evidence quote checked against the fetched page; missions are AI-suggested and labelled. Shown as "verified cached stories".
 - Live Supabase update for these: run `supabase/patches/2026-11-28-english-titles.sql` once in the SQL editor (idempotent).
 - District boundaries: Landeshauptstadt München, opendata.muenchen.de (`vablock_stadtbezirke_opendata`), Datenlizenz Deutschland – Namensnennung 2.0, converted to WGS84 and simplified.
-- Map tiles © OpenStreetMap contributors. For a public launch, use a tile provider whose usage policy fits your traffic.
+- Map: OpenFreeMap vector tiles (© OpenMapTiles, data © OpenStreetMap contributors). Check OpenFreeMap's fair-use terms before a large public launch.
 - **Demo content**: 12 Sparks and 3 Dear Stranger messages are invented examples, labelled "◌ Demo" everywhere they appear.
 
 ## Demo walkthrough (≈4 min)
