@@ -348,3 +348,18 @@ body {
     animation: none;
   }
 }
+/* A gentle beat on the instruments that are playing. */
+.pulse-soft {
+  animation: pulse-soft 0.62s ease-in-out infinite alternate;
+}
+@keyframes pulse-soft {
+  to {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 6px rgba(221, 166, 61, 0.18);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-soft {
+    animation: none;
+  }
+}

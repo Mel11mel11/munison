@@ -6,7 +6,7 @@ import { DemoBadge, Empty, ErrorBox, PageHeader, Spinner, timeAgo } from '../../
 import { SparkCard } from '../../components/SparkCard';
 import { placeLabel } from '../../lib/geo/places';
 import { personaKey, resetLocalDemo } from '../../lib/db/local';
-import { WithIcon } from '../../components/NavIcons';
+import { Icon, WithIcon, type IconName } from '../../components/NavIcons';
 import { MySongCard, mySongInput } from './MySong';
 
 export function MyRipplePage() {
@@ -26,13 +26,13 @@ export function MyRipplePage() {
   if (error) return <ErrorBox message={error} onRetry={load} />;
   if (!data || !songInput) return <Spinner />;
 
-  const stats = [
-    { n: data.sparks.length, label: 'Sparks you shared' },
-    { n: data.descendants.length, label: 'Linked Sparks they inspired' },
-    { n: data.acceptedGifts, label: 'Gifts someone accepted' },
-    { n: data.smileBacks, label: 'SmileBacks received' },
-    { n: data.districts.length, label: 'Districts with your public Sparks' },
-    { n: data.missionsCompleted, label: 'Daily Goods completed' },
+  const stats: { n: number; label: string; icon: IconName; empty: string }[] = [
+    { n: data.sparks.length, label: 'Sparks shared', icon: 'spread', empty: 'Leave your first one' },
+    { n: data.descendants.length, label: 'People you inspired', icon: 'ripple', empty: 'When someone taps “Inspired me”' },
+    { n: data.acceptedGifts, label: 'Gifts opened', icon: 'gift', empty: 'Pass a gift on by QR' },
+    { n: data.smileBacks, label: 'SmileBacks', icon: 'smile', empty: 'Thanks from the people you wrote to' },
+    { n: data.districts.length, label: 'Districts reached', icon: 'pulse', empty: 'Share a Spark on the map' },
+    { n: data.missionsCompleted, label: 'Daily Goods done', icon: 'check', empty: 'Try today’s mission' },
   ];
   const persona = (() => {
     try {
@@ -50,13 +50,22 @@ export function MyRipplePage() {
 
       <MySongCard input={songInput} />
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {stats.map((s) => (
-          <div key={s.label} className="card p-4">
-            <div className="font-display text-3xl font-bold text-forest">{s.n}</div>
-            <div className="text-xs text-muted">{s.label}</div>
-          </div>
-        ))}
+      <section>
+        <h2 className="mb-2 font-display text-xl font-bold text-forest">Your ripple so far</h2>
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {stats.map((s) => (
+            <li key={s.label} className={`flex items-center gap-3 rounded-2xl p-3 ring-1 ${s.n ? 'bg-white/80 ring-forest/10' : 'bg-transparent ring-forest/10'}`}>
+              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${s.n ? 'bg-gold/20 text-forest' : 'bg-forest/[0.05] text-forest/40'}`}>
+                <Icon name={s.icon} className="h-[18px] w-[18px]" />
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className={`block font-display text-xl font-bold ${s.n ? 'text-forest' : 'text-forest/40'}`}>{s.n}</span>
+                <span className="block text-xs font-semibold text-ink/80">{s.label}</span>
+                {!s.n && <span className="block text-[11px] text-muted">{s.empty}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section>
