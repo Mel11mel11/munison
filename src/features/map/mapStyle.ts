@@ -82,9 +82,19 @@ function restyle(layer: AnyLayer): AnyLayer | null {
   return { ...layer, paint, layout } as AnyLayer;
 }
 
-export async function loadMunisonStyle(): Promise<StyleSpecification> {
-  const res = await fetch(BASE_STYLE_URL);
-  if (!res.ok) throw new Error(`Map style failed (${res.status})`);
-  const base = (await res.json()) as StyleSpecification;
-  return { ...base, layers: (base.layers as AnyLayer[]).map(restyle).filter((l): l is AnyLayer => !!l) };
+let pending: Promise<StyleSpecification> | null = null;
+
+// Shared promise: the app starts this at boot, so the map page finds the style already there.
+export function loadMunisonStyle(): Promise<StyleSpecification> {
+  pending ??= fetch(BASE_STYLE_URL)
+    .then((res) => {
+      if (!res.ok) throw new Error(`Map style failed (${res.status})`);
+      return res.json() as Promise<StyleSpecification>;
+    })
+    .then((base) => ({ ...base, layers: (base.layers as AnyLayer[]).map(restyle).filter((l): l is AnyLayer => !!l) }))
+    .catch((e) => {
+      pending = null;
+      throw e;
+    });
+  return pending;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Map as MLMap, Marker, setWorkerUrl, type GeoJSONSource, type MapMouseEvent } from 'maplibre-gl';
+import { Map as MLMap, Marker, prewarm, setWorkerUrl, type GeoJSONSource, type MapMouseEvent } from 'maplibre-gl';
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { FeatureCollection } from 'geojson';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -22,6 +22,10 @@ import { LANDMARK_ART } from './landmarkArt';
 
 // The worker is a standalone file; point MapLibre at it so bundling doesn't break its relative URL.
 setWorkerUrl(mapWorkerUrl);
+
+export function prewarmMap() {
+  prewarm();
+}
 
 type TimeFilter = 'all' | '24h' | '7d';
 

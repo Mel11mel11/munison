@@ -19,7 +19,18 @@ import { SparkPage } from './features/map/SparkPage';
 import { Spinner } from './components/ui';
 
 // Leaflet and the scanner are the heaviest chunks, so they load only when opened.
-const CityPulse = lazy(() => import('./features/map/CityPulse'));
+const loadCityPulse = () => import('./features/map/CityPulse');
+const CityPulse = lazy(loadCityPulse);
+
+// Warm up the map while the rest of the app starts: its code, its style and its workers.
+if (typeof window !== 'undefined') {
+  const warm = () => {
+    void loadCityPulse().then((m) => m.prewarmMap());
+    void import('./features/map/mapStyle').then((m) => m.loadMunisonStyle()).catch(() => undefined);
+  };
+  if (location.pathname === '/map') warm();
+  else ('requestIdleCallback' in window ? requestIdleCallback : (f: () => void) => setTimeout(f, 1500))(warm);
+}
 const Scan = lazy(() => import('./features/spread/Scan'));
 
 export function App() {

@@ -30,10 +30,16 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
+          // Map tiles, fonts and sprites: served from the device after the first visit, so the map opens instantly.
           {
-            urlPattern: /^https:\/\/[abc]\.tile\.openstreetmap\.org\//,
+            urlPattern: /^https:\/\/tiles\.openfreemap\.org\/(planet|backup_planet|fonts|sprites|natural_earth)\//,
+            handler: 'CacheFirst',
+            options: { cacheName: 'map-tiles', expiration: { maxEntries: 1500, maxAgeSeconds: 14 * 86400 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          {
+            urlPattern: /^https:\/\/tiles\.openfreemap\.org\/(styles\/|planet$)/,
             handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'osm-tiles', expiration: { maxEntries: 300, maxAgeSeconds: 7 * 86400 } },
+            options: { cacheName: 'map-style', expiration: { maxEntries: 10, maxAgeSeconds: 14 * 86400 } },
           },
         ],
       },
