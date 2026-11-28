@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { backend, REACTIONS, type MyRipple } from '../../lib/db';
 import { useApp, errorMessage } from '../../lib/store';
@@ -6,6 +6,8 @@ import { DemoBadge, Empty, ErrorBox, PageHeader, Spinner, timeAgo } from '../../
 import { SparkCard } from '../../components/SparkCard';
 import { placeLabel } from '../../lib/geo/places';
 import { personaKey, resetLocalDemo } from '../../lib/db/local';
+import { WithIcon } from '../../components/NavIcons';
+import { MySongCard, mySongInput } from './MySong';
 
 export function MyRipplePage() {
   const { mode, refreshSparks, inbox, toast, userId } = useApp();
@@ -19,8 +21,10 @@ export function MyRipplePage() {
     return backend.subscribe(() => load());
   }, [load]);
 
+  const songInput = useMemo(() => (data ? mySongInput(data, inbox) : null), [data, inbox]);
+
   if (error) return <ErrorBox message={error} onRetry={load} />;
-  if (!data) return <Spinner />;
+  if (!data || !songInput) return <Spinner />;
 
   const stats = [
     { n: data.sparks.length, label: 'Sparks you shared' },
@@ -44,6 +48,8 @@ export function MyRipplePage() {
         Counts only what really happened: your contributions, explicit links and actual replies. Not how many people you made happy.
       </PageHeader>
 
+      <MySongCard input={songInput} />
+
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {stats.map((s) => (
           <div key={s.label} className="card p-4">
@@ -60,7 +66,7 @@ export function MyRipplePage() {
             {data.sentGifts.map((g) => (
               <li key={g.giftId} className="card p-4 text-sm">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                  <span>{g.channel === 'qr' ? '🔳 Pass It On' : '💌 Dear Stranger'}</span>
+                  <WithIcon icon={g.channel === 'qr' ? 'qr' : 'mail'}>{g.channel === 'qr' ? 'Pass It On' : 'Dear Stranger'}</WithIcon>
                   <span>· {timeAgo(g.createdAt)}</span>
                   <span className="rounded-full bg-forest/10 px-2 py-0.5 font-semibold text-forest">
                     {g.status === 'queued' ? (g.channel === 'qr' ? 'Waiting to be scanned' : 'Waiting for a reader') : g.status === 'claimed' ? 'Received' : g.status}
@@ -69,7 +75,7 @@ export function MyRipplePage() {
                 <p className="mt-1 line-clamp-2">{g.text}</p>
                 {g.reaction && (
                   <p className="mt-2 rounded-2xl bg-gold/15 p-2">
-                    {REACTIONS.find((r) => r.id === g.reaction!.type)?.emoji} <strong>{REACTIONS.find((r) => r.id === g.reaction!.type)?.label}</strong>
+                    <WithIcon icon={REACTIONS.find((r) => r.id === g.reaction!.type)?.icon ?? 'smile'}><strong>{REACTIONS.find((r) => r.id === g.reaction!.type)?.label}</strong></WithIcon>
                     {g.reaction.text && <> · “{g.reaction.text}”</>} <span className="text-xs text-muted">(anonymous)</span>
                   </p>
                 )}
@@ -77,7 +83,7 @@ export function MyRipplePage() {
             ))}
           </ul>
         ) : (
-          <Empty emoji="💌" title="No gifts sent yet">
+          <Empty icon="mail" title="No gifts sent yet">
             <Link to="/spread" className="font-semibold underline">Make someone’s day</Link>
           </Empty>
         )}
@@ -109,7 +115,7 @@ export function MyRipplePage() {
             <div key={s.id} className="space-y-1">
               {s.text ? <SparkCard spark={s} compact showInspire={false} /> : null}
               <div className="flex gap-3 pl-2 text-xs text-muted">
-                <span>{s.lat !== null ? '🌍 Public' : '🔒 Private'}</span>
+                <WithIcon icon={s.lat !== null ? 'globe' : 'lock'}>{s.lat !== null ? 'Public' : 'Private'}</WithIcon>
                 <button
                   className="underline"
                   onClick={async () => {
@@ -130,7 +136,7 @@ export function MyRipplePage() {
             </div>
           ))
         ) : (
-          <Empty emoji="✨" title="No Sparks yet">
+          <Empty icon="spread" title="No Sparks yet">
             <Link to="/spread/spark" className="font-semibold underline">Leave your first Spark</Link>
           </Empty>
         )}

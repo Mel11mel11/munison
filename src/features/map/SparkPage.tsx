@@ -4,6 +4,7 @@ import { backend, type PublicSpark } from '../../lib/db';
 import { useApp } from '../../lib/store';
 import { SparkCard } from '../../components/SparkCard';
 import { Empty, PageHeader, Spinner } from '../../components/ui';
+import { WithIcon } from '../../components/NavIcons';
 
 // Shows one public Spark with its explicit ancestors and public children.
 export function SparkPage() {
@@ -14,7 +15,7 @@ export function SparkPage() {
     backend.getSpark(id).then(setSpark).catch(() => setSpark(null));
   }, [id]);
   if (spark === undefined) return <Spinner />;
-  if (!spark) return <Empty emoji="🔎" title="This Spark isn’t available">It may be private, removed or under review.</Empty>;
+  if (!spark) return <Empty icon="compass" title="This Spark isn’t available">It may be private, removed or under review.</Empty>;
 
   const byId = new Map(sparks.map((s) => [s.id, s]));
   const ancestors: PublicSpark[] = [];
@@ -42,7 +43,7 @@ export function SparkPage() {
       {children.map((c) => (
         <SparkCard key={c.id} spark={c} compact />
       ))}
-      <Link to={`/spread/spark?parent=${spark.id}`} className="btn-gold w-full">✨ This inspired me</Link>
+      <Link to={`/spread/spark?parent=${spark.id}`} className="btn-gold w-full"><WithIcon icon="spread">This inspired me</WithIcon></Link>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { HeartbeatButton, MotifViz, PlayButton } from '../../components/MotifPla
 import { DemoBadge, PageHeader } from '../../components/ui';
 import { motifNames } from '../music/dna';
 import { placeLabel } from '../../lib/geo/places';
+import { WithIcon } from '../../components/NavIcons';
 
 export function Listen() {
   const { sparks } = useApp();
@@ -48,7 +49,7 @@ export function Listen() {
             </div>
           </div>
           <button className="text-sm font-semibold text-forest underline" onClick={() => { setHeartbeatSparks(sparks); setSnapshotAt(new Date()); }}>
-            ↻ Refresh snapshot
+            <WithIcon icon="listen">Refresh snapshot</WithIcon>
           </button>
         </div>
         <HeartbeatButton arrangement={heartbeat} />
@@ -58,7 +59,7 @@ export function Listen() {
             const s = byId.get(seg.sparkId);
             return (
               <li key={i} className="min-w-24 shrink-0 rounded-2xl p-2 text-[11px] text-cream" style={{ background: p.color }} title={s?.text}>
-                <div className="font-semibold">{p.emoji} {p.name}</div>
+                <div className="font-semibold">{p.name}</div>
                 <div className="opacity-80">{s ? placeLabel(s) : 'base motif'}</div>
               </li>
             );
@@ -77,7 +78,7 @@ export function Listen() {
             <select className="input" value={source.id} onChange={(e) => setSourceId(e.target.value)} aria-label="Motif to compare">
               {options.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.isMine ? '★ Mine: ' : s.isDemo ? '◌ Demo: ' : ''}
+                  {s.isMine ? 'Mine: ' : s.isDemo ? 'Demo: ' : ''}
                   {s.text.slice(0, 60)}
                 </option>
               ))}
@@ -94,7 +95,7 @@ export function Listen() {
             <div className="grid gap-3 sm:grid-cols-2">
               {SOUND_PROFILES.map((p) => (
                 <div key={p.id} className="card flex items-center gap-3 p-4" style={{ borderLeft: `6px solid ${p.color}` }}>
-                  <PlayButton playKey={`cmp-${p.id}-${source.id}`} motif={source.dna} profileId={p.id} label={`${p.emoji} ${p.name}`} />
+                  <PlayButton playKey={`cmp-${p.id}-${source.id}`} motif={source.dna} profileId={p.id} label={p.name} />
                 </div>
               ))}
             </div>

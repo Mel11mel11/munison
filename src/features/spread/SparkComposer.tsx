@@ -9,6 +9,7 @@ import { ErrorBox } from '../../components/ui';
 import { getProfile } from '../../data/soundscapes';
 import { buildSpark, type PlaceChoice } from './compose';
 import type { Category, Emotion, HappinessDNA } from '../music/dna';
+import { Icon, WithIcon } from '../../components/NavIcons';
 
 interface Props {
   initialKind?: SparkKind;
@@ -64,7 +65,7 @@ export function SparkComposer({ initialKind = 'helped', missionId = null, parent
       <div className="card space-y-4 p-5 text-center">
         <div className="relative mx-auto grid h-24 w-24 place-items-center">
           <span className="ripple-ring absolute inset-0 rounded-full bg-gold/40" aria-hidden />
-          <span className="relative grid h-14 w-14 place-items-center rounded-full bg-gold text-2xl">✨</span>
+          <span className="relative grid h-14 w-14 place-items-center rounded-full bg-gold text-forest-2"><Icon name="spread" className="h-7 w-7" /></span>
         </div>
         <h2 className="font-display text-2xl font-bold text-forest">Every kindness starts with a spark.</h2>
         <p className="text-sm text-muted">This is your Spark’s Happiness DNA{published.dna.generation > 0 ? `, carrying ${published.dna.generation === 1 ? 'its parent’s' : 'its ancestors’'} opening notes` : ''}.</p>
@@ -116,7 +117,7 @@ export function SparkComposer({ initialKind = 'helped', missionId = null, parent
                 setCategory(k.category);
               }}
             >
-              {k.emoji} {k.label}
+              <WithIcon icon={k.icon}>{k.label}</WithIcon>
             </button>
           ))}
         </div>
@@ -141,7 +142,7 @@ export function SparkComposer({ initialKind = 'helped', missionId = null, parent
           <select id="spark-cat" className="input" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
             {CATEGORIES.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.emoji} {c.label}
+                {c.label}
               </option>
             ))}
           </select>
@@ -162,10 +163,10 @@ export function SparkComposer({ initialKind = 'helped', missionId = null, parent
           <legend className="label">Who can see it?</legend>
           <div className="flex gap-2">
             <button type="button" className="chip" aria-pressed={visibility === 'public'} onClick={() => setVisibility('public')}>
-              🌍 Public on CityPulse
+              <WithIcon icon="globe">Public on CityPulse</WithIcon>
             </button>
             <button type="button" className="chip" aria-pressed={visibility === 'private'} onClick={() => setVisibility('private')}>
-              🔒 Only me
+              <WithIcon icon="lock">Only me</WithIcon>
             </button>
           </div>
         </fieldset>
@@ -192,7 +193,7 @@ export function SparkComposer({ initialKind = 'helped', missionId = null, parent
       )}
       {error && <ErrorBox message={error} />}
       <button type="submit" className="btn-primary w-full" disabled={busy || !text}>
-        {busy ? 'Lighting your Spark…' : visibility === 'public' ? '✨ Leave a Spark' : '🔒 Save privately'}
+        {busy ? 'Lighting your Spark…' : visibility === 'public' ? <WithIcon icon="spread">Leave a Spark</WithIcon> : <WithIcon icon="lock">Save privately</WithIcon>}
       </button>
     </form>
   );

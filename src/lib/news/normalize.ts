@@ -1,4 +1,4 @@
-import { DISTRICTS, LANDMARKS } from '../geo/places';
+import { DISTRICTS, LANDKREISE, LANDMARKS, TOWNS } from '../geo/places';
 
 const TRACKING = /^(utm_|fbclid$|gclid$|mc_|ref$|ref_src$)/i;
 
@@ -52,7 +52,9 @@ export function resolveDistrictHint(hint: string | null | undefined): { district
   const h = normalizeText(hint);
   const lm = LANDMARKS.find((l) => normalizeText(l.name) === h || h.includes(normalizeText(l.name)));
   if (lm) return { districtCode: null, landmarkId: lm.id };
-  const d = DISTRICTS.find((x) => normalizeText(x.name) === h);
+  const t = TOWNS.find((x) => normalizeText(x.name) === h);
+  if (t) return { districtCode: t.landkreis, landmarkId: t.id };
+  const d = [...DISTRICTS, ...LANDKREISE].find((x) => normalizeText(x.name) === h || normalizeText(x.name) === `landkreis ${h}`);
   if (d) return { districtCode: d.code, landmarkId: null };
   const partial = DISTRICTS.filter((x) => normalizeText(x.name).split(' ').includes(h));
   return { districtCode: partial.length === 1 ? partial[0].code : null, landmarkId: null };

@@ -33,7 +33,7 @@ export function About() {
           <li>District boundaries: <a className="underline" href="https://opendata.muenchen.de/dataset/vablock_stadtbezirke_opendata" target="_blank" rel="noreferrer">Landeshauptstadt München, Open Data</a>, Datenlizenz Deutschland – Namensnennung 2.0.</li>
           <li>Map tiles © OpenStreetMap contributors.</li>
           <li>Landmark outlines (Olympiapark, Englischer Garten, Isar, Marienplatz, Glockenbachviertel) are hand-drawn approximations.</li>
-          <li>Sparks and messages marked ◌ Demo are invented examples seeded for the prototype, not real reports.</li>
+          <li>Sparks and messages marked “Demo” are invented examples seeded for the prototype, not real reports.</li>
           <li>All music is generated live from original motifs (Tone.js / Web Audio). No samples.</li>
         </ul>
       </section>

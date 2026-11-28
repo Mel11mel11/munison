@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { DISTRICTS, DISTRICT_BY_CODE, LANDMARKS, LANDMARK_BY_ID, districtAt, resolveProfile, type LatLng } from '../lib/geo/places';
+import { DISTRICTS, DISTRICT_BY_CODE, LANDKREISE, LANDMARKS, LANDMARK_BY_ID, TOWNS, TOWN_LANDKREIS, districtAt, resolveProfile, type LatLng } from '../lib/geo/places';
 import { getProfile } from '../data/soundscapes';
 import type { PlaceChoice } from '../features/spread/compose';
+import { WithIcon } from './NavIcons';
 
 // Location is always a public landmark, a district centre or a coarse point; never live tracking.
 export function PlacePicker({ value, onChange }: { value: PlaceChoice | null; onChange: (p: PlaceChoice | null) => void }) {
@@ -16,7 +17,7 @@ export function PlacePicker({ value, onChange }: { value: PlaceChoice | null; on
       (pos) => {
         const p: LatLng = [pos.coords.latitude, pos.coords.longitude];
         const d = districtAt(p);
-        if (!d) return setGeoMsg('You seem to be outside Munich. Please pick a place from the list.');
+        if (!d) return setGeoMsg('You seem to be outside Munich and its Landkreise. Please pick a place from the list.');
         // Only the district is kept, never the exact position.
         onChange({ landmarkId: null, districtCode: d.code, point: d.center });
         setGeoMsg(`Using your district: ${d.name}. Your exact position is not stored.`);
@@ -36,7 +37,7 @@ export function PlacePicker({ value, onChange }: { value: PlaceChoice | null; on
           const v = e.target.value;
           if (!v) return onChange(null);
           const [k, id] = v.split(':');
-          if (k === 'l') onChange({ landmarkId: id, districtCode: null, point: LANDMARK_BY_ID[id].center });
+          if (k === 'l') onChange({ landmarkId: id, districtCode: TOWN_LANDKREIS[id] ?? null, point: LANDMARK_BY_ID[id].center });
           else onChange({ landmarkId: null, districtCode: id, point: DISTRICT_BY_CODE[id].center });
         }}
       >
@@ -55,15 +56,29 @@ export function PlacePicker({ value, onChange }: { value: PlaceChoice | null; on
             </option>
           ))}
         </optgroup>
+        <optgroup label="Landkreise around Munich">
+          {LANDKREISE.map((d) => (
+            <option key={d.code} value={`d:${d.code}`}>
+              {d.name}
+            </option>
+          ))}
+        </optgroup>
+        <optgroup label="Towns around Munich">
+          {TOWNS.map((t) => (
+            <option key={t.id} value={`l:${t.id}`}>
+              {t.name} ({DISTRICT_BY_CODE[t.landkreis]?.name.replace('Landkreis ', 'Lkr. ')})
+            </option>
+          ))}
+        </optgroup>
       </select>
       <button type="button" className="text-sm font-semibold text-forest underline" onClick={useMyArea}>
-        📍 Use my district (optional)
+        <WithIcon icon="locate">Use my area (optional)</WithIcon>
       </button>
       {geoMsg && <p className="text-xs text-muted">{geoMsg}</p>}
       {value?.point && !value.landmarkId && !value.districtCode && <p className="text-xs text-muted">Pinned on the map (rounded to about 100 m).</p>}
       {res && (
         <p className="text-xs text-muted">
-          Soundscape: <strong>{getProfile(res.profileId).emoji} {getProfile(res.profileId).name}</strong> ({res.source === 'landmark' ? 'place' : res.source === 'district' ? 'district' : 'Munich default'})
+          Soundscape: <strong>{getProfile(res.profileId).name}</strong> ({res.source === 'landmark' ? 'place' : res.source === 'district' ? (res.districtCode?.startsWith('LK') ? 'Landkreis' : 'district') : 'Munich default'})
         </p>
       )}
     </div>

@@ -57,6 +57,14 @@ curl -X POST "$SUPABASE_URL/functions/v1/positivity-radar" -H "x-radar-secret: $
 - `src/lib/geo/places.ts` — official district boundaries (Open Data München) + hand-drawn landmark outlines; landmark → district → default profile resolution. Public points are rounded to ~100 m.
 - `supabase/migrations` — schema, RLS, RPCs (atomic `FOR UPDATE SKIP LOCKED` random claim, single-claim hashed QR tokens with 7-day expiry, idempotent mission completion, report threshold, demo reset).
 
+## Region, soundscapes and your song
+
+- CityPulse covers Munich's 25 Stadtbezirke plus the seven surrounding Landkreise (München, Freising, Dachau, Ebersberg, Erding, Fürstenfeldbruck, Starnberg) and 26 towns such as Garching, Freising and Dachau. Landkreis boundaries come from OpenStreetMap (ODbL); town coordinates from OpenStreetMap/Nominatim.
+- Every Stadtbezirk and Landkreis has its own soundscape (lead instrument, rhythm, bass, harmony, tempo); a test enforces that no two are identical.
+- **Your song** (My Ripple, teaser on Discover) grows with every kind contribution: Sparks, completed Daily Goods, gifts received and SmileBacks all count the same. Layers unlock at 1, 3, 5, 8, 12 and 18 contributions (melody, bass, harmony, rhythm, echoes of received gifts, sparkles). The melody is made of your own Sparks' motifs, so every song is different.
+- Map pins are drawn per Spark (no number clusters) and shrink when zoomed out.
+- Live Supabase update for this: `supabase/patches/2026-11-28-landkreise.sql` (idempotent).
+
 ## Data and sources
 
 - `src/data/news.verified.json` — 10 real stories retrieved 2026-11-28, 9 from the official Rathaus Umschau and 1 from stadt.muenchen.de.

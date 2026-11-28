@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { backend, BackendError, type InboxGift, type Mission, type NewsStory, type PublicSpark } from './db';
-import { setDistrictGeometry } from './geo/places';
+import { setDistrictGeometry, setLandkreisGeometry } from './geo/places';
 
 interface AppState {
   ready: boolean;
@@ -82,6 +82,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .then((g) => setDistrictGeometry(g.features))
       .catch(() => {
         /* district lookup falls back to the user's own district choice */
+      });
+    fetch('/data/landkreise.geojson')
+      .then((r) => r.json())
+      .then((g) => setLandkreisGeometry(g.features))
+      .catch(() => {
+        /* Landkreis lookup falls back to the user's own choice */
       });
     (async () => {
       try {

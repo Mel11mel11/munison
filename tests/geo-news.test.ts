@@ -24,7 +24,8 @@ describe('geography and profile resolution', () => {
     expect(resolveProfile({ point: [48.1747, 11.551] })).toMatchObject({ profileId: 'olympiapark', source: 'landmark' });
     expect(resolveProfile({ point: [48.165, 11.604] })).toMatchObject({ profileId: 'englischer-garten', source: 'landmark' });
     expect(resolveProfile({ point: [48.1655, 11.5735] })).toMatchObject({ profileId: 'schwabing', source: 'district' });
-    expect(resolveProfile({ districtCode: '15' })).toMatchObject({ profileId: 'default', source: 'default' });
+    expect(resolveProfile({ districtCode: '15' })).toMatchObject({ profileId: 'trudering', source: 'district' });
+    expect(resolveProfile({})).toMatchObject({ profileId: 'default', source: 'default' });
     expect(resolveProfile({ landmarkId: 'isar', districtCode: '04' }).profileId).toBe('isar');
     expect(landmarkAt([48.129, 11.5775])?.id).toBe('isar');
   });

@@ -5,12 +5,13 @@ import { useApp, errorMessage } from '../../lib/store';
 import { WaveMark, Wordmark } from '../../components/Brand';
 import { ErrorBox, Spinner } from '../../components/ui';
 import { MotifViz, PlayButton } from '../../components/MotifPlayer';
+import { Icon, WithIcon, type IconName } from '../../components/NavIcons';
 
-const MESSAGES: Record<string, { emoji: string; title: string; body: string }> = {
-  invalid: { emoji: '🤔', title: 'This gift link doesn’t work', body: 'It may be mistyped or incomplete. Ask the sender to share the link again.' },
-  expired: { emoji: '⌛', title: 'This gift has expired', body: 'Pass It On gifts last seven days. The sender can create a new one.' },
-  revoked: { emoji: '↩️', title: 'The sender took this gift back', body: 'It can no longer be opened.' },
-  already_claimed: { emoji: '🎁', title: 'Someone already opened this gift', body: 'Each Pass It On gift can be claimed by one person. There’s more joy waiting in MUNISON, though.' },
+const MESSAGES: Record<string, { icon: IconName; title: string; body: string }> = {
+  invalid: { icon: 'warn', title: 'This gift link doesn’t work', body: 'It may be mistyped or incomplete. Ask the sender to share the link again.' },
+  expired: { icon: 'clock', title: 'This gift has expired', body: 'Pass It On gifts last seven days. The sender can create a new one.' },
+  revoked: { icon: 'close', title: 'The sender took this gift back', body: 'It can no longer be opened.' },
+  already_claimed: { icon: 'gift', title: 'Someone already opened this gift', body: 'Each Pass It On gift can be claimed by one person. There’s more joy waiting in MUNISON, though.' },
 };
 
 // Opens without installation or account: an anonymous session is created in the background.
@@ -62,23 +63,23 @@ export function GiftLanding() {
             </div>
             {view.state === 'valid' && (
               <button className="btn-gold w-full" disabled={busy} onClick={claim}>
-                {busy ? 'Claiming…' : '🎁 Keep this gift'}
+                {busy ? 'Claiming…' : <WithIcon icon="gift">Keep this gift</WithIcon>}
               </button>
             )}
             {view.state === 'own_gift' && <p className="text-sm text-muted">This is your own gift. Share the QR or link with someone else so they can claim it.</p>}
             {view.state === 'claimed_by_you' && (
               <div className="space-y-3">
-                <p className="text-sm text-forest">It’s yours now and saved in your Happy Mail 💌</p>
+                <p className="text-sm text-forest"><WithIcon icon="mail">It’s yours now and saved in your Happy Mail.</WithIcon></p>
                 <div className="flex flex-wrap justify-center gap-2">
                   <Link to="/mail" className="btn-primary">Open Happy Mail</Link>
-                  <Link to={`/spread/spark?parent=${view.sparkId}`} className="btn-ghost">✨ Pass the joy on (linked Spark)</Link>
+                  <Link to={`/spread/spark?parent=${view.sparkId}`} className="btn-ghost"><WithIcon icon="spread">Pass the joy on (linked Spark)</WithIcon></Link>
                 </div>
               </div>
             )}
           </div>
         ) : (
           <div className="card space-y-3 p-6 text-center">
-            <div className="text-5xl" aria-hidden>{MESSAGES[view.state].emoji}</div>
+            <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gold/15 text-forest"><Icon name={MESSAGES[view.state].icon} className="h-8 w-8" /></div>
             <h1 className="font-display text-2xl font-bold text-forest">{MESSAGES[view.state].title}</h1>
             <p className="text-sm text-muted">{MESSAGES[view.state].body}</p>
             <Link to="/" className="btn-primary">Discover MUNISON</Link>

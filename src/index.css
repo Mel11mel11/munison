@@ -135,32 +135,26 @@ body {
   font-family: var(--font-sans);
   background: #e9e4d6;
 }
-.spark-marker {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background: #fff;
-  border: 3px solid var(--color-gold);
-  box-shadow: 0 4px 12px -4px rgba(41, 77, 64, 0.5);
-  font-size: 16px;
+.spark-pin {
+  position: relative;
+  filter: drop-shadow(0 3px 4px rgba(29, 56, 46, 0.35));
+  transition: transform 0.15s ease;
 }
-.spark-marker.demo {
-  border-style: dashed;
+.leaflet-marker-icon:hover .spark-pin,
+.leaflet-marker-icon:focus .spark-pin {
+  transform: translateY(-2px) scale(1.06);
 }
-.spark-marker.mine {
-  border-color: var(--color-forest);
+.spark-pin-icon {
+  position: absolute;
+  left: 50%;
+  top: 37%;
+  width: 40%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  display: block;
 }
-.cluster-marker {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 999px;
-  background: var(--color-gold);
-  color: var(--color-forest-2);
-  font-weight: 700;
-  border: 3px solid #fff;
-  box-shadow: 0 4px 14px -4px rgba(41, 77, 64, 0.6);
+.spark-pin-icon svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 2;
 }

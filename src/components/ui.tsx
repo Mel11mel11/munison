@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { Icon, type IconName } from './NavIcons';
 
 export function Spinner({ label = 'Loading…' }: { label?: string }) {
   return (
@@ -20,13 +21,14 @@ export function Skeleton({ className = '' }: { className?: string }) {
 export function DemoBadge({ children = 'Demo example' }: { children?: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-lavender/70 bg-lavender/10 px-2 py-0.5 text-[11px] font-semibold text-lavender" title="Seeded sample content, not a real citizen contribution">
-      ◌ {children}
+      {children}
+      <span className="inline-block h-2.5 w-2.5 rounded-full border border-dashed border-current" aria-hidden />
     </span>
   );
 }
 
 export function AiBadge({ children = 'AI summary' }: { children?: ReactNode }) {
-  return <span className="inline-flex items-center gap-1 rounded-full bg-sky/10 px-2 py-0.5 text-[11px] font-semibold text-sky">✦ {children}</span>;
+  return <span className="inline-flex items-center gap-1 rounded-full bg-sky/10 px-2 py-0.5 text-[11px] font-semibold text-sky">{children}<Icon name="spread" className="h-3 w-3" /></span>;
 }
 
 export function CommunityBadge() {
@@ -51,7 +53,7 @@ export function PageHeader({ title, kicker, children, back }: { title: string; k
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div role="alert" className="flex items-start gap-3 rounded-2xl bg-rose/10 p-4 text-sm text-ink ring-1 ring-rose/30">
-      <span aria-hidden>⚠️</span>
+      <Icon name="warn" className="mt-0.5 h-4 w-4 shrink-0 text-rose" />
       <div className="flex-1">{message}</div>
       {onRetry && (
         <button className="font-semibold text-forest underline" onClick={onRetry}>
@@ -62,11 +64,11 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
   );
 }
 
-export function Empty({ emoji, title, children }: { emoji: string; title: string; children?: ReactNode }) {
+export function Empty({ icon, title, children }: { icon: IconName; title: string; children?: ReactNode }) {
   return (
     <div className="card flex flex-col items-center gap-2 p-8 text-center">
-      <div className="text-4xl" aria-hidden>
-        {emoji}
+      <div className="grid h-14 w-14 place-items-center rounded-2xl bg-gold/15 text-forest">
+        <Icon name={icon} className="h-7 w-7" />
       </div>
       <p className="font-display text-lg font-bold text-forest">{title}</p>
       {children && <div className="text-sm text-muted">{children}</div>}
@@ -90,7 +92,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-display text-xl font-bold text-forest">{title}</h2>
           <button className="rounded-full p-2 text-muted hover:bg-forest/5" onClick={onClose} aria-label="Close">
-            ✕
+            <Icon name="close" className="h-5 w-5" />
           </button>
         </div>
         {children}

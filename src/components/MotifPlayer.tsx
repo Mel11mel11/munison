@@ -3,6 +3,7 @@ import { getPlayerState, playHeartbeat, playMotif, stop, subscribePlayer, type P
 import type { HeartbeatArrangement } from '../features/music/heartbeat';
 import { getProfile } from '../data/soundscapes';
 import { motifNames } from '../features/music/dna';
+import { Icon, WithIcon } from './NavIcons';
 
 export function usePlayer(): PlayerState {
   const [s, setS] = useState(getPlayerState());
@@ -35,13 +36,13 @@ export function PlayButton({ playKey, motif, profileId, label, size = 'md', bpm 
         aria-pressed={active}
       >
         {active && <span className="ripple-ring absolute inset-0 rounded-full" style={{ background: p.color }} aria-hidden />}
-        <span className="relative">{s.status === 'loading' && active ? '…' : active ? '■' : '▶'}</span>
+        <span className="relative">{s.status === 'loading' && active ? '…' : <Icon name={active ? 'stop' : 'play'} className="h-[0.9em] w-[0.9em]" />}</span>
       </button>
       {label !== undefined && (
         <div className="min-w-0 text-sm">
           <div className="font-semibold text-ink">{label}</div>
           <div className="truncate text-xs text-muted">
-            {p.emoji} {p.name} · {p.style} · {bpm ?? p.bpm} BPM
+            {p.name} · {p.style} · {bpm ?? p.bpm} BPM
           </div>
         </div>
       )}
@@ -54,7 +55,7 @@ export function HeartbeatButton({ arrangement, playKey = 'heartbeat' }: { arrang
   const active = (s.status === 'playing' || s.status === 'loading') && s.key === playKey;
   return (
     <button type="button" className={active ? 'btn-ghost' : 'btn-gold'} onClick={() => (active ? stop() : void playHeartbeat(playKey, arrangement))} aria-pressed={active}>
-      {active ? '■ Stop City Heartbeat' : '▶ Play City Heartbeat'}
+      <WithIcon icon={active ? 'stop' : 'play'}>{active ? 'Stop City Heartbeat' : 'Play City Heartbeat'}</WithIcon>
     </button>
   );
 }

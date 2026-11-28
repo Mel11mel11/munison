@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { demoSparks, DEMO_STRANGER_MESSAGES, EVERGREEN_MISSIONS, verifiedStories } from '../src/data/seed';
 import { SOUND_PROFILES, DISTRICT_PROFILE } from '../src/data/soundscapes';
-import { DISTRICTS } from '../src/lib/geo/places';
+import { DISTRICTS, LANDKREISE } from '../src/lib/geo/places';
 import { contentHash } from '../src/lib/news/normalize';
 import { generateDNA } from '../src/features/music/dna';
 
@@ -21,7 +21,7 @@ out.push('insert into public.sound_profiles (id, name, style, bpm, config) value
 out.push(SOUND_PROFILES.map((p) => row([p.id, p.name, p.style, p.bpm, p])).join(',\n') + '\non conflict (id) do update set name = excluded.name, style = excluded.style, bpm = excluded.bpm, config = excluded.config;');
 
 out.push('insert into public.districts (code, name, center_lat, center_lng, profile_id) values');
-out.push(DISTRICTS.map((d) => row([d.code, d.name, d.center[0], d.center[1], DISTRICT_PROFILE[d.code] ?? 'default'])).join(',\n') + '\non conflict (code) do nothing;');
+out.push([...DISTRICTS, ...LANDKREISE].map((d) => row([d.code, d.name, d.center[0], d.center[1], DISTRICT_PROFILE[d.code] ?? 'default'])).join(',\n') + '\non conflict (code) do update set name = excluded.name, center_lat = excluded.center_lat, center_lng = excluded.center_lng, profile_id = excluded.profile_id;');
 
 const stories = verifiedStories();
 out.push('insert into public.news (id, canonical_url, publisher, title, original_title, summary, evidence, published_at, fetched_at, district_code, place_hint, category, source, ai_summary, status, content_hash) values');

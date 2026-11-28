@@ -36,7 +36,21 @@ export const DISTRICTS: District[] = [
   { code: '25', name: 'Laim', center: [48.1393, 11.5151] },
 ];
 
-export const DISTRICT_BY_CODE: Record<string, District> = Object.fromEntries(DISTRICTS.map((d) => [d.code, d]));
+// Landkreise around Munich (boundaries from OpenStreetMap). Codes use the official
+// Gemeindeschlüssel so they never clash with the two-digit city district codes.
+export const LANDKREISE: District[] = [
+  { code: 'LK09184', name: 'Landkreis München', center: [48.0662, 11.6102] },
+  { code: 'LK09178', name: 'Landkreis Freising', center: [48.4652, 11.7609] },
+  { code: 'LK09174', name: 'Landkreis Dachau', center: [48.3499, 11.3284] },
+  { code: 'LK09175', name: 'Landkreis Ebersberg', center: [48.0676, 11.9269] },
+  { code: 'LK09177', name: 'Landkreis Erding', center: [48.2819, 12.0393] },
+  { code: 'LK09179', name: 'Landkreis Fürstenfeldbruck', center: [48.1803, 11.1756] },
+  { code: 'LK09188', name: 'Landkreis Starnberg', center: [47.9754, 11.2695] },
+];
+
+export const isLandkreis = (code: string | null | undefined) => !!code && code.startsWith('LK');
+
+export const DISTRICT_BY_CODE: Record<string, District> = Object.fromEntries([...DISTRICTS, ...LANDKREISE].map((d) => [d.code, d]));
 
 type LandmarkShape = { kind: 'circle'; center: LatLng; radiusM: number } | { kind: 'polygon'; ring: LatLng[] } | { kind: 'line'; points: LatLng[]; bufferM: number };
 
@@ -82,7 +96,47 @@ export const LANDMARKS: Landmark[] = [
   { id: 'glockenbach', name: 'Glockenbachviertel', profileId: 'glockenbach', center: [48.131, 11.572], shape: { kind: 'circle', center: [48.131, 11.572], radiusM: 450 } },
 ];
 
-export const LANDMARK_BY_ID: Record<string, Landmark> = Object.fromEntries(LANDMARKS.map((l) => [l.id, l]));
+// Towns in the surrounding Landkreise (coordinates from OpenStreetMap / Nominatim). They play their Landkreis' soundscape.
+const town = (id: string, name: string, center: LatLng, lk: string): Landmark & { landkreis: string } => ({
+  id,
+  name,
+  profileId: `lk-${lk}`,
+  center,
+  landkreis: `LK${lk}`,
+  shape: { kind: 'circle', center, radiusM: 1500 },
+});
+export const TOWNS = [
+  town('garching', 'Garching', [48.2514, 11.651], '09184'),
+  town('unterschleissheim', 'Unterschleißheim', [48.277, 11.5535], '09184'),
+  town('oberschleissheim', 'Oberschleißheim', [48.2549, 11.5546], '09184'),
+  town('ismaning', 'Ismaning', [48.2242, 11.6715], '09184'),
+  town('unterfoehring', 'Unterföhring', [48.1921, 11.6402], '09184'),
+  town('unterhaching', 'Unterhaching', [48.0662, 11.6102], '09184'),
+  town('ottobrunn', 'Ottobrunn', [48.0648, 11.6648], '09184'),
+  town('haar', 'Haar', [48.1096, 11.7265], '09184'),
+  town('gruenwald', 'Grünwald', [48.0487, 11.5301], '09184'),
+  town('pullach', 'Pullach', [48.0556, 11.5217], '09184'),
+  town('freising', 'Freising', [48.4008, 11.744], '09178'),
+  town('neufahrn', 'Neufahrn bei Freising', [48.3333, 11.6514], '09178'),
+  town('moosburg', 'Moosburg an der Isar', [48.4667, 11.9333], '09178'),
+  town('dachau', 'Dachau', [48.2595, 11.4347], '09174'),
+  town('karlsfeld', 'Karlsfeld', [48.2266, 11.4676], '09174'),
+  town('erding', 'Erding', [48.3064, 11.9077], '09177'),
+  town('starnberg', 'Starnberg', [47.9987, 11.3411], '09188'),
+  town('gauting', 'Gauting', [48.0668, 11.3803], '09188'),
+  town('fuerstenfeldbruck', 'Fürstenfeldbruck', [48.1795, 11.2547], '09179'),
+  town('germering', 'Germering', [48.1374, 11.3614], '09179'),
+  town('puchheim', 'Puchheim', [48.1705, 11.3526], '09179'),
+  town('olching', 'Olching', [48.2078, 11.3279], '09179'),
+  town('ebersberg', 'Ebersberg', [48.0783, 11.9694], '09175'),
+  town('vaterstetten', 'Vaterstetten', [48.1058, 11.771], '09175'),
+  town('poing', 'Poing', [48.1667, 11.8037], '09175'),
+  town('grafing', 'Grafing', [48.0454, 11.9661], '09175'),
+];
+
+const ALL_PLACES: Landmark[] = [...LANDMARKS, ...TOWNS];
+export const LANDMARK_BY_ID: Record<string, Landmark> = Object.fromEntries(ALL_PLACES.map((l) => [l.id, l]));
+export const TOWN_LANDKREIS: Record<string, string> = Object.fromEntries(TOWNS.map((t) => [t.id, t.landkreis]));
 
 const R = 6371000;
 export function distanceM(a: LatLng, b: LatLng): number {
@@ -113,7 +167,7 @@ export function pointInRing(p: LatLng, ring: LatLng[]): boolean {
 }
 
 export function landmarkAt(p: LatLng): Landmark | null {
-  for (const l of LANDMARKS) {
+  for (const l of ALL_PLACES) {
     const s = l.shape;
     if (s.kind === 'circle' && distanceM(p, s.center) <= s.radiusM) return l;
     if (s.kind === 'polygon' && pointInRing(p, s.ring)) return l;
@@ -126,15 +180,19 @@ export function landmarkAt(p: LatLng): Landmark | null {
 
 // GeoJSON stores [lng, lat]; districts are loaded once from the bundled official file.
 type GeoFeature = { properties: { code: string; name: string }; geometry: { type: 'MultiPolygon'; coordinates: number[][][][] } };
-let districtGeo: GeoFeature[] | null = null;
+let districtGeo: GeoFeature[] = [];
+let landkreisGeo: GeoFeature[] = [];
 
 export function setDistrictGeometry(features: GeoFeature[]): void {
   districtGeo = features;
 }
+export function setLandkreisGeometry(features: GeoFeature[]): void {
+  landkreisGeo = features;
+}
 
+// City districts are checked first; the Landkreise only cover what lies outside the city.
 export function districtAt(p: LatLng): District | null {
-  if (!districtGeo) return null;
-  for (const f of districtGeo) {
+  for (const f of [...districtGeo, ...landkreisGeo]) {
     for (const poly of f.geometry.coordinates) {
       const ring = poly[0].map(([lng, lat]) => [lat, lng] as LatLng);
       if (pointInRing(p, ring)) return DISTRICT_BY_CODE[f.properties.code] ?? null;
@@ -153,7 +211,7 @@ export interface ProfileResolution {
 // Landmark first, district second, default last.
 export function resolveProfile(opts: { point?: LatLng | null; districtCode?: string | null; landmarkId?: string | null }): ProfileResolution {
   const landmark = opts.landmarkId ? LANDMARK_BY_ID[opts.landmarkId] : opts.point ? landmarkAt(opts.point) : null;
-  const districtCode = opts.districtCode ?? (opts.point ? districtAt(opts.point)?.code ?? null : null);
+  const districtCode = opts.districtCode ?? (opts.landmarkId ? TOWN_LANDKREIS[opts.landmarkId] : undefined) ?? (opts.point ? districtAt(opts.point)?.code ?? null : null);
   if (landmark) return { profileId: landmark.profileId, source: 'landmark', landmarkId: landmark.id, districtCode };
   if (districtCode && DISTRICT_PROFILE[districtCode]) return { profileId: DISTRICT_PROFILE[districtCode], source: 'district', landmarkId: null, districtCode };
   return { profileId: 'default', source: 'default', landmarkId: null, districtCode };
@@ -171,4 +229,5 @@ export function coarsen(p: LatLng): LatLng {
 }
 
 export const MUNICH_CENTER: LatLng = [48.1374, 11.5755];
-export const MUNICH_BOUNDS: [LatLng, LatLng] = [[48.06, 11.36], [48.25, 11.72]];
+// Munich plus the seven surrounding Landkreise.
+export const REGION_BOUNDS: [LatLng, LatLng] = [[47.85, 11.0], [48.62, 12.15]];

@@ -194,4 +194,16 @@ exception when insufficient_privilege then null;
 end $$;
 reset role;
 
+-- 9. A public Spark in a Landkreis town (Freising) is accepted with its Landkreis code.
+select pg_temp.as_user(:A);
+set role authenticated;
+select (public.create_spark(jsonb_build_object('id', '55555555-0000-4000-8000-000000000001', 'kind', 'helped', 'category', 'kindness',
+  'text', 'Helped at the Freising market today.', 'visibility', 'public', 'districtCode', 'LK09178', 'landmarkId', 'freising',
+  'lat', 48.4008, 'lng', 11.744, 'dna', jsonb_build_object('motif', jsonb_build_array(0,2,3,5), 'generation', 0)))->>'districtCode') = 'LK09178' as lk_ok \gset
+reset role;
+\if :lk_ok
+\else
+  \echo 'FAIL: Landkreis spark' \quit
+\endif
+
 \echo 'ALL RPC CHECKS PASSED'

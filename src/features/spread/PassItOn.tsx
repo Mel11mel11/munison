@@ -8,6 +8,7 @@ import { ErrorBox, PageHeader, formatDate } from '../../components/ui';
 import { MotifViz, PlayButton } from '../../components/MotifPlayer';
 import { buildSpark } from './compose';
 import type { Category } from '../music/dna';
+import { WithIcon } from '../../components/NavIcons';
 
 export function PassItOn() {
   const { toast } = useApp();
@@ -108,8 +109,8 @@ export function PassItOn() {
         Create a gift and show its QR code, or send the link. Optional, never an obligation after a kind act.
       </PageHeader>
       <div className="flex gap-2">
-        <button className="chip" aria-pressed={mode === 'new'} onClick={() => setMode('new')}>✍️ New message</button>
-        <button className="chip" aria-pressed={mode === 'existing'} onClick={() => setMode('existing')} disabled={!mine.length}>✨ One of my Sparks</button>
+        <button className="chip" aria-pressed={mode === 'new'} onClick={() => setMode('new')}><WithIcon icon="pencil">New message</WithIcon></button>
+        <button className="chip" aria-pressed={mode === 'existing'} onClick={() => setMode('existing')} disabled={!mine.length}><WithIcon icon="spread">One of my Sparks</WithIcon></button>
       </div>
       {mode === 'new' ? (
         <>
@@ -119,7 +120,7 @@ export function PassItOn() {
           </div>
           <select className="input" aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
             {CATEGORIES.map((c) => (
-              <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>
+              <option key={c.id} value={c.id}>{c.label}</option>
             ))}
           </select>
           <div className="card flex flex-wrap items-center gap-4 p-4">
@@ -139,7 +140,7 @@ export function PassItOn() {
       )}
       {error && <ErrorBox message={error} />}
       <button className="btn-primary w-full" disabled={busy || (mode === 'new' ? !text : !sparkId)} onClick={create}>
-        {busy ? 'Wrapping your gift…' : '🔳 Create QR gift'}
+        {busy ? 'Wrapping your gift…' : <WithIcon icon="qr">Create QR gift</WithIcon>}
       </button>
     </div>
   );

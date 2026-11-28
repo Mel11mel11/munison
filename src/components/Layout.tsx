@@ -5,7 +5,7 @@ import { usePlayer } from './MotifPlayer';
 import { getVolume, setMuted, setVolume, stop } from '../features/music/engine';
 import { ErrorBox, Spinner } from './ui';
 import { Logo } from './Brand';
-import { NavIcon, type NavIconName } from './NavIcons';
+import { Icon, NavIcon, type NavIconName } from './NavIcons';
 
 const NAV = [
   { to: '/', label: 'Discover', icon: 'discover' as NavIconName, hint: 'Good news & today’s mission', end: true },
@@ -53,7 +53,7 @@ function NowPlaying() {
       </span>
       <span className="flex-1 truncate text-sm font-medium">{s.status === 'loading' ? 'Tuning instruments…' : 'Now playing'}</span>
       <button className="rounded-full px-2 text-lg" onClick={() => { setMuted(!muted); setV(getVolume()); }} aria-label={muted ? 'Unmute' : 'Mute'}>
-        {muted ? '🔇' : '🔊'}
+        <Icon name={muted ? 'mute' : 'volume'} className="h-5 w-5" />
       </button>
       <input aria-label="Volume" type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => { setVolume(Number(e.target.value)); setV(getVolume()); }} className="w-20 accent-gold" />
       <button className="rounded-full bg-cream/15 px-3 py-1 text-sm font-semibold" onClick={stop}>

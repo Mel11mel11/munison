@@ -5,23 +5,24 @@ import { placeLabel } from '../../lib/geo/places';
 import { AiBadge, Empty, PageHeader, formatDate } from '../../components/ui';
 import { MissionCard } from '../missions/MissionCard';
 import { categoryMeta } from './StoryCard';
+import { WithIcon } from '../../components/NavIcons';
 
 export function StoryDetail() {
   const { id } = useParams();
   const { stories, completed, toast } = useApp();
   const story = stories.find((s) => s.id === id);
-  if (!story) return <Empty emoji="🔎" title="Story not found">It may have been removed from the feed.</Empty>;
+  if (!story) return <Empty icon="compass" title="Story not found">It may have been removed from the feed.</Empty>;
   const cat = categoryMeta(story.category);
   const place = story.districtCode ? placeLabel({ districtCode: story.districtCode }) : story.placeHint;
 
   return (
     <div className="space-y-5">
-      <PageHeader back="/brightside" kicker={`${cat.emoji} ${cat.label}`} title={story.title} />
+      <PageHeader back="/brightside" kicker={cat.label} title={story.title} />
       <div className="card space-y-4 p-5">
         <div className="flex flex-wrap gap-2 text-xs text-muted">
           <span>Published {formatDate(story.publishedAt)}</span>
           <span>· Retrieved {formatDate(story.fetchedAt)}</span>
-          {place && <span>· 📍 {place}</span>}
+          {place && <span>· <WithIcon icon="pulse">{place}</WithIcon></span>}
           {story.aiSummary && <AiBadge />}
         </div>
         {story.originalTitle && (
@@ -36,7 +37,7 @@ export function StoryDetail() {
         </blockquote>
         <div className="flex flex-wrap items-center gap-3">
           <a href={story.canonicalUrl} target="_blank" rel="noopener noreferrer" className="btn-primary">
-            Open original source ↗
+            <WithIcon icon="link">Open original source</WithIcon>
           </a>
           <span className="text-xs text-muted">{story.publisher}</span>
         </div>

@@ -6,6 +6,7 @@ import { DemoBadge, Empty, ErrorBox, PageHeader, Sheet, timeAgo } from '../../co
 import { MotifViz, PlayButton } from '../../components/MotifPlayer';
 import { playMotif } from '../music/engine';
 import { moderateText } from '../../lib/moderation';
+import { Icon, WithIcon } from '../../components/NavIcons';
 
 const DISMISSED_KEY = 'munison-dismissed';
 function loadDismissed(): Set<string> {
@@ -68,7 +69,7 @@ export function HappyMail() {
       <button className="card relative flex w-full items-center gap-4 overflow-hidden p-5 text-left transition hover:-translate-y-0.5" onClick={surprise} disabled={opening}>
         <span className="relative grid h-16 w-16 shrink-0 place-items-center">
           <span className="ripple-ring absolute inset-0 rounded-full bg-rose/30" aria-hidden />
-          <span className="relative text-4xl" aria-hidden>🎁</span>
+          <span className="relative grid h-12 w-12 place-items-center rounded-2xl bg-rose/20 text-forest"><Icon name="gift" className="h-7 w-7" /></span>
         </span>
         <span>
           <span className="block font-display text-xl font-bold text-forest">{opening ? 'Finding a message…' : 'Open a surprise'}</span>
@@ -76,7 +77,7 @@ export function HappyMail() {
         </span>
       </button>
       {empty && (
-        <Empty emoji="🕊️" title="No new messages right now">
+        <Empty icon="mail" title="No new messages right now">
           Nobody’s waiting in the queue at the moment. Check back later, or <Link className="font-semibold underline" to="/spread/stranger">write one for someone else</Link>.
         </Empty>
       )}
@@ -84,12 +85,12 @@ export function HappyMail() {
       <div className="space-y-3">
         {shown.map((g) => (
           <button key={g.giftId} className={`card flex w-full items-center gap-3 p-4 text-left ${g.readAt ? '' : 'ring-2 ring-rose/40'}`} onClick={() => openGift(g)}>
-            <span className="text-2xl" aria-hidden>{g.channel === 'qr' ? '🔳' : '💌'}</span>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-forest/5 text-forest"><Icon name={g.channel === 'qr' ? 'qr' : 'mail'} className="h-5 w-5" /></span>
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-center gap-2 text-xs text-muted">
                 {g.channel === 'qr' ? 'Pass It On' : 'Dear Stranger'} · {timeAgo(g.claimedAt)} {!g.readAt && <strong className="text-rose">New</strong>}
                 {g.isDemo && <DemoBadge>Demo message</DemoBadge>}
-                {g.myReaction && <span>· You replied {REACTIONS.find((r) => r.id === g.myReaction!.type)?.emoji}</span>}
+                {g.myReaction && <span>· You replied “{REACTIONS.find((r) => r.id === g.myReaction!.type)?.label}”</span>}
               </span>
               <span className="mt-0.5 block truncate text-ink">{g.text}</span>
             </span>
@@ -139,7 +140,7 @@ function GiftSheet({ gift, onClose, onDismiss, onChanged, toast }: { gift: Inbox
           <div className="flex flex-wrap gap-2">
             {REACTIONS.map((r) => (
               <button key={r.id} className="chip" aria-pressed={gift.myReaction?.type === r.id} disabled={busy} onClick={() => react(r.id)}>
-                {r.emoji} {r.label}
+                <WithIcon icon={r.icon}>{r.label}</WithIcon>
               </button>
             ))}
           </div>
@@ -152,7 +153,7 @@ function GiftSheet({ gift, onClose, onDismiss, onChanged, toast }: { gift: Inbox
           {err && <div className="mt-2"><ErrorBox message={err} /></div>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to={`/spread/spark?parent=${gift.sparkId}`} className="btn-gold">✨ Pass the joy on</Link>
+          <Link to={`/spread/spark?parent=${gift.sparkId}`} className="btn-gold"><WithIcon icon="spread">Pass the joy on</WithIcon></Link>
           <button className="btn-ghost" onClick={onDismiss}>Dismiss</button>
           <button
             className="btn-ghost text-rose"

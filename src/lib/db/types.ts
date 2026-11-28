@@ -1,25 +1,26 @@
+import type { IconName } from '../../components/NavIcons';
 import type { Category, Emotion, HappinessDNA } from '../../features/music/dna';
 
 export type SparkKind = 'helped' | 'smiled' | 'moment' | 'gratitude' | 'place' | 'mission' | 'other' | 'message';
 
-export const SPARK_KINDS: { id: SparkKind; label: string; emoji: string; category: Category }[] = [
-  { id: 'helped', label: 'I helped someone', emoji: '🤝', category: 'kindness' },
-  { id: 'smiled', label: 'Someone made me smile', emoji: '😊', category: 'gratitude' },
-  { id: 'moment', label: 'A beautiful moment', emoji: '🌅', category: 'discovery' },
-  { id: 'gratitude', label: 'Gratitude', emoji: '🙏', category: 'gratitude' },
-  { id: 'place', label: 'A positive place', emoji: '📍', category: 'discovery' },
-  { id: 'mission', label: 'Daily Good completed', emoji: '✅', category: 'community' },
-  { id: 'other', label: 'Something else good', emoji: '✨', category: 'creativity' },
+export const SPARK_KINDS: { id: SparkKind; label: string; icon: IconName; category: Category }[] = [
+  { id: 'helped', label: 'I helped someone', icon: 'helping', category: 'kindness' },
+  { id: 'smiled', label: 'Someone made me smile', icon: 'smile', category: 'gratitude' },
+  { id: 'moment', label: 'A beautiful moment', icon: 'sunrise', category: 'discovery' },
+  { id: 'gratitude', label: 'Gratitude', icon: 'flower', category: 'gratitude' },
+  { id: 'place', label: 'A positive place', icon: 'pulse', category: 'discovery' },
+  { id: 'mission', label: 'Daily Good completed', icon: 'check', category: 'community' },
+  { id: 'other', label: 'Something else good', icon: 'spread', category: 'creativity' },
 ];
 
-export const CATEGORIES: { id: Category; label: string; emoji: string }[] = [
-  { id: 'kindness', label: 'Kindness', emoji: '💛' },
-  { id: 'gratitude', label: 'Gratitude', emoji: '🙏' },
-  { id: 'discovery', label: 'Discovery', emoji: '🧭' },
-  { id: 'community', label: 'Community', emoji: '🏘️' },
-  { id: 'environment', label: 'Environment', emoji: '🌿' },
-  { id: 'creativity', label: 'Creativity', emoji: '🎨' },
-  { id: 'self-care', label: 'Self-care', emoji: '🫖' },
+export const CATEGORIES: { id: Category; label: string; icon: IconName }[] = [
+  { id: 'kindness', label: 'Kindness', icon: 'heart' },
+  { id: 'gratitude', label: 'Gratitude', icon: 'flower' },
+  { id: 'discovery', label: 'Discovery', icon: 'compass' },
+  { id: 'community', label: 'Community', icon: 'people' },
+  { id: 'environment', label: 'Environment', icon: 'leaf' },
+  { id: 'creativity', label: 'Creativity', icon: 'pen' },
+  { id: 'self-care', label: 'Self-care', icon: 'cup' },
 ];
 
 export const EMOTIONS: { id: Emotion; label: string }[] = [
@@ -95,10 +96,10 @@ export interface NewSpark {
 }
 
 export type ReactionType = 'smile' | 'thanks' | 'inspired';
-export const REACTIONS: { id: ReactionType; label: string; emoji: string }[] = [
-  { id: 'smile', label: 'Made me smile', emoji: '😊' },
-  { id: 'thanks', label: 'Thank you', emoji: '💛' },
-  { id: 'inspired', label: 'Inspired me', emoji: '✨' },
+export const REACTIONS: { id: ReactionType; label: string; icon: IconName }[] = [
+  { id: 'smile', label: 'Made me smile', icon: 'smile' },
+  { id: 'thanks', label: 'Thank you', icon: 'heart' },
+  { id: 'inspired', label: 'Inspired me', icon: 'spread' },
 ];
 
 export interface InboxGift {

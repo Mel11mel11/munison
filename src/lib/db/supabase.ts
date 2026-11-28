@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import { BackendError, type Backend, type InboxGift, type Mission, type MyRipple, type NewsStory, type PublicSpark, type QrGiftView } from './types';
 import { EVERGREEN_MISSIONS } from '../../data/seed';
 import type { Category } from '../../features/music/dna';
@@ -33,6 +33,8 @@ function mapMission(r: Row): Mission {
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
   const sb: SupabaseClient = createClient(url, anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
   let uid = '';
+  const listeners = new Set<(what: 'sparks' | 'inbox') => void>();
+  let channel: RealtimeChannel | null = null;
 
   async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
     const { data, error } = await sb.rpc(fn, args);
@@ -139,16 +141,21 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       await rpc('delete_my_spark', { p_id: id });
     },
     subscribe(onChange) {
-      const ch = sb
-        .channel('munison-events')
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'city_events' }, () => onChange('sparks'))
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'user_events', filter: uid ? `user_id=eq.${uid}` : undefined }, () => onChange('inbox'))
-        .subscribe();
-      // Polling fallback in case the realtime socket is blocked.
-      const poll = setInterval(() => onChange('sparks'), 30_000);
+      // One shared realtime channel for every screen; a second channel with the same name would throw.
+      listeners.add(onChange);
+      if (!channel) {
+        channel = sb
+          .channel('munison-events')
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'city_events' }, () => listeners.forEach((l) => l('sparks')))
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'user_events', filter: uid ? `user_id=eq.${uid}` : undefined }, () => listeners.forEach((l) => l('inbox')))
+          .subscribe();
+        // Polling fallback in case the realtime socket is blocked.
+        setInterval(() => listeners.forEach((l) => l('sparks')), 30_000);
+      }
+      // The channel stays open for the app's lifetime: tearing it down and reopening the same topic
+      // during React's mount/unmount cycles races with Supabase's async removal.
       return () => {
-        clearInterval(poll);
-        void sb.removeChannel(ch);
+        listeners.delete(onChange);
       };
     },
   };

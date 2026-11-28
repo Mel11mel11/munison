@@ -6,6 +6,7 @@ import { AiBadge, Empty, ErrorBox, PageHeader } from '../../components/ui';
 import { SparkComposer } from '../spread/SparkComposer';
 import { categoryMeta } from '../discover/StoryCard';
 import { DISTRICT_BY_CODE } from '../../lib/geo/places';
+import { Icon, WithIcon } from '../../components/NavIcons';
 
 type Step = 'view' | 'accepted' | 'record';
 
@@ -16,7 +17,7 @@ export function MissionFlow() {
   const [step, setStep] = useState<Step>('view');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!mission) return <Empty emoji="🔎" title="Mission not found" />;
+  if (!mission) return <Empty icon="compass" title="Mission not found" />;
   const story = stories.find((s) => s.id === mission.newsId);
   const done = completed.has(mission.id);
   const cat = categoryMeta(mission.category);
@@ -38,12 +39,12 @@ export function MissionFlow() {
 
   return (
     <div className="space-y-5">
-      <PageHeader back="/daily-good" kicker={`Daily Good · ${cat.emoji} ${cat.label}`} title={mission.title} />
+      <PageHeader back="/daily-good" kicker={`Daily Good · ${cat.label}`} title={mission.title} />
       <div className="card space-y-4 p-5">
         <div className="flex flex-wrap gap-2 text-xs text-muted">
-          <span>⏱ ~{mission.estimatedMinutes} min</span>
+          <WithIcon icon="clock">~{mission.estimatedMinutes} min</WithIcon>
           {mission.aiGenerated && <AiBadge>AI-suggested, grounded in the source</AiBadge>}
-          {done && <span className="rounded-full bg-forest px-2 py-0.5 font-semibold text-cream">Done ✓</span>}
+          {done && <span className="rounded-full bg-forest px-2 py-0.5 font-semibold text-cream"><WithIcon icon="check">Done</WithIcon></span>}
         </div>
         <p>{mission.description}</p>
         <ol className="space-y-2">
@@ -54,7 +55,7 @@ export function MissionFlow() {
             </li>
           ))}
         </ol>
-        {mission.accessibilityNotes && <p className="rounded-2xl bg-sky/10 p-3 text-sm">♿ {mission.accessibilityNotes}</p>}
+        {mission.accessibilityNotes && <p className="flex items-start justify-between gap-3 rounded-2xl bg-sky/10 p-3 text-sm"><span>{mission.accessibilityNotes}</span><Icon name="access" className="h-5 w-5 shrink-0 text-sky" /></p>}
         {story && (
           <p className="text-sm text-muted">
             Inspired by: <Link to={`/brightside/${story.id}`} className="font-semibold text-forest underline">{story.title}</Link>
@@ -82,10 +83,10 @@ export function MissionFlow() {
       )}
       {step === 'accepted' && (
         <div className="card space-y-3 p-5 text-center">
-          <p className="font-display text-xl font-bold text-forest">Go for it. Put the phone down for a bit 💛</p>
+          <p className="font-display text-xl font-bold text-forest"><WithIcon icon="heart">Go for it. Put the phone down for a bit.</WithIcon></p>
           <p className="text-sm text-muted">Come back when you’re done. We trust you: completion is self-reported.</p>
           <button className="btn-primary" disabled={busy} onClick={markDone}>
-            {busy ? 'Saving…' : '✓ I did it'}
+            {busy ? 'Saving…' : <WithIcon icon="check">I did it</WithIcon>}
           </button>
         </div>
       )}

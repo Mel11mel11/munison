@@ -3,6 +3,7 @@ import type { NewsStory } from '../../lib/db';
 import { CATEGORIES } from '../../lib/db';
 import { placeLabel } from '../../lib/geo/places';
 import { AiBadge, formatDate } from '../../components/ui';
+import { WithIcon } from '../../components/NavIcons';
 
 export function categoryMeta(id: string) {
   return CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[0];
@@ -17,9 +18,9 @@ export function StoryCard({ story }: { story: NewsStory }) {
       <div className="p-5">
         <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
           <span className="font-semibold text-forest">
-            {cat.emoji} {cat.label}
+            <WithIcon icon={cat.icon}>{cat.label}</WithIcon>
           </span>
-          {place && <span>· 📍 {place}</span>}
+          {place && <span>· <WithIcon icon="pulse">{place}</WithIcon></span>}
           <span>· {formatDate(story.publishedAt)}</span>
           {story.aiSummary && <AiBadge />}
         </div>
@@ -36,7 +37,7 @@ export function StoryCard({ story }: { story: NewsStory }) {
         <div className="mt-4 flex flex-wrap gap-2">
           {story.mission && (
             <Link to={`/mission/${story.mission.id}`} className="btn-primary px-4 py-2.5">
-              💛 Do a little good
+              <WithIcon icon="heart">Do a little good</WithIcon>
             </Link>
           )}
           <Link to={`/brightside/${story.id}`} className="btn-ghost px-4 py-2.5">

@@ -3,6 +3,7 @@ import { useApp } from '../../lib/store';
 import { CATEGORIES } from '../../lib/db';
 import { StoryCard } from './StoryCard';
 import { Empty, ErrorBox, PageHeader, formatDate } from '../../components/ui';
+import { WithIcon } from '../../components/NavIcons';
 
 export function BrightSide() {
   const { stories, newsUpdated, newsError, mode } = useApp();
@@ -27,12 +28,12 @@ export function BrightSide() {
         </button>
         {usedCats.map((c) => (
           <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
-            {c.emoji} {c.label}
+            <WithIcon icon={c.icon}>{c.label}</WithIcon>
           </button>
         ))}
       </div>
       <div className="space-y-4">
-        {shown.length ? shown.map((s) => <StoryCard key={s.id} story={s} />) : <Empty emoji="🌤️" title="No stories here yet">Try another category.</Empty>}
+        {shown.length ? shown.map((s) => <StoryCard key={s.id} story={s} />) : <Empty icon="discover" title="No stories here yet">Try another category.</Empty>}
       </div>
     </div>
   );

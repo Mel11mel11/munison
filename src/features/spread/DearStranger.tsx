@@ -7,6 +7,7 @@ import { ErrorBox, PageHeader } from '../../components/ui';
 import { MotifViz, PlayButton } from '../../components/MotifPlayer';
 import { buildSpark } from './compose';
 import type { Category } from '../music/dna';
+import { Icon, WithIcon } from '../../components/NavIcons';
 
 const PROMPTS = ['You are doing better than you think.', 'Something small that made me smile today…', 'A wish for whoever reads this…'];
 
@@ -42,7 +43,7 @@ export function DearStranger() {
       <div className="space-y-5">
         <PageHeader back="/spread" kicker="Dear Stranger" title="Sent into the city." />
         <div className="card space-y-3 p-6 text-center">
-          <div className="text-5xl" aria-hidden>💌</div>
+          <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-rose/15 text-forest"><Icon name="mail" className="h-8 w-8" /></div>
           <p>Your message passed moderation and waits in the Happy Mail queue. The next person who opens Happy Mail will receive it, anonymously.</p>
           <p className="text-sm text-muted">If they send a SmileBack you’ll see it in My Ripple. You won’t see who they are, and they won’t see you.</p>
           <div className="flex flex-wrap justify-center gap-2">
@@ -77,7 +78,7 @@ export function DearStranger() {
         <label className="label" htmlFor="stranger-cat">Mood of your message</label>
         <select id="stranger-cat" className="input" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
           {CATEGORIES.map((c) => (
-            <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>
+            <option key={c.id} value={c.id}>{c.label}</option>
           ))}
         </select>
       </div>
@@ -87,7 +88,7 @@ export function DearStranger() {
       </div>
       {error && <ErrorBox message={error} />}
       <button className="btn-primary w-full" disabled={busy || !text} onClick={send}>
-        {busy ? 'Sending…' : '💌 Send to a stranger'}
+        {busy ? 'Sending…' : <WithIcon icon="mail">Send to a stranger</WithIcon>}
       </button>
       <p className="text-center text-xs text-muted">Sending doesn’t depend on receiving, and receiving doesn’t depend on giving.</p>
     </div>

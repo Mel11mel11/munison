@@ -5,9 +5,10 @@ import { placeLabel } from '../lib/geo/places';
 import { getProfile } from '../data/soundscapes';
 import { CommunityBadge, DemoBadge, timeAgo } from './ui';
 import { MotifViz, PlayButton } from './MotifPlayer';
+import { WithIcon, type IconName } from './NavIcons';
 
 export function kindMeta(kind: string) {
-  return SPARK_KINDS.find((k) => k.id === kind) ?? { id: kind, label: 'Kind words', emoji: '💌', category: 'kindness' as const };
+  return SPARK_KINDS.find((k) => k.id === kind) ?? { id: kind, label: 'Kind words', icon: 'mail' as IconName, category: 'kindness' as const };
 }
 
 export function SparkCard({ spark, compact = false, showInspire = true }: { spark: PublicSpark; compact?: boolean; showInspire?: boolean }) {
@@ -17,7 +18,7 @@ export function SparkCard({ spark, compact = false, showInspire = true }: { spar
     <article className="card p-4">
       <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
         <span className="font-semibold text-forest">
-          {meta.emoji} {meta.label}
+          <WithIcon icon={meta.icon}>{meta.label}</WithIcon>
         </span>
         <span>· {placeLabel(spark)}</span>
         <span>· {timeAgo(spark.createdAt)}</span>
@@ -31,12 +32,12 @@ export function SparkCard({ spark, compact = false, showInspire = true }: { spar
         <div className="min-w-0 flex-1">
           <MotifViz motif={spark.dna.motif} durations={spark.dna.durations} color={profile.color} />
           <div className="truncate text-[11px] text-muted">
-            {profile.emoji} {profile.name} soundscape
+            {profile.name} soundscape
           </div>
         </div>
         {showInspire && (
           <Link to={`/spread/spark?parent=${spark.id}`} className="btn-ghost px-3 py-2 text-xs">
-            ✨ Inspired me
+            <WithIcon icon="spread">Inspired me</WithIcon>
           </Link>
         )}
       </div>

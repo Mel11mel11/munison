@@ -2,6 +2,7 @@ import type * as ToneNS from 'tone';
 import { getProfile, type SoundProfile } from '../../data/soundscapes';
 import { indexToMidi, type Emotion } from './dna';
 import type { HeartbeatArrangement } from './heartbeat';
+import type { MySong } from './mysong';
 
 type Tone = typeof ToneNS;
 
@@ -87,6 +88,41 @@ function makeLead(T: Tone, p: SoundProfile, out: ToneNS.ToneAudioNode): Voice {
       return mono(new T.Synth({ oscillator: { type: 'square' }, envelope: { attack: 0.002, decay: 0.25, sustain: 0.2, release: 0.15 }, volume: -14 }));
     case 'marimba':
       return mono(new T.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.001, decay: 0.35, sustain: 0, release: 0.2 }, volume: -2 }));
+    case 'accordion': {
+      const vib = new T.Vibrato(6, 0.08).connect(out);
+      const lp = new T.Filter(2200, 'lowpass').connect(vib);
+      disposables.push(vib, lp);
+      const s = new T.Synth({ oscillator: { type: 'fatsawtooth', count: 2, spread: 12 }, envelope: { attack: 0.04, decay: 0.2, sustain: 0.7, release: 0.25 }, volume: -16 }).connect(lp);
+      return { node: s, trigger: (f, d, t, v) => s.triggerAttackRelease(f, d, t, v) };
+    }
+    case 'kalimba':
+      return mono(new T.FMSynth({ harmonicity: 8, modulationIndex: 2, envelope: { attack: 0.001, decay: 0.6, sustain: 0, release: 0.4 }, modulationEnvelope: { attack: 0.001, decay: 0.15, sustain: 0, release: 0.1 }, volume: -4 }));
+    case 'steelpan':
+      return mono(new T.FMSynth({ harmonicity: 1.5, modulationIndex: 6, envelope: { attack: 0.002, decay: 0.7, sustain: 0.05, release: 0.5 }, modulationEnvelope: { attack: 0.002, decay: 0.3, sustain: 0, release: 0.2 }, volume: -8 }));
+    case 'musicbox':
+      return mono(new T.FMSynth({ harmonicity: 5, modulationIndex: 1.5, envelope: { attack: 0.001, decay: 0.9, sustain: 0, release: 0.8 }, modulationEnvelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.2 }, volume: -6 }));
+    case 'clarinet': {
+      const lp = new T.Filter(1500, 'lowpass').connect(out);
+      disposables.push(lp);
+      const s = new T.Synth({ oscillator: { type: 'square' }, envelope: { attack: 0.05, decay: 0.1, sustain: 0.8, release: 0.2 }, volume: -12 }).connect(lp);
+      return { node: s, trigger: (f, d, t, v) => s.triggerAttackRelease(f, d, t, v) };
+    }
+    case 'vibes': {
+      const trem = new T.Tremolo(5, 0.4).connect(out).start();
+      disposables.push(trem);
+      const s = new T.FMSynth({ harmonicity: 4, modulationIndex: 1.2, envelope: { attack: 0.002, decay: 1.2, sustain: 0.1, release: 1 }, volume: -6 }).connect(trem);
+      return { node: s, trigger: (f, d, t, v) => s.triggerAttackRelease(f, d, t, v) };
+    }
+    case 'organ':
+      return mono(new T.Synth({ oscillator: { type: 'fatsine', count: 3, spread: 25 }, envelope: { attack: 0.01, decay: 0.1, sustain: 0.9, release: 0.15 }, volume: -10 }));
+    case 'choir': {
+      const vib = new T.Vibrato(4.5, 0.15).connect(out);
+      disposables.push(vib);
+      const s = new T.AMSynth({ harmonicity: 2, oscillator: { type: 'sine' }, envelope: { attack: 0.25, decay: 0.3, sustain: 0.8, release: 0.8 }, volume: -6 }).connect(vib);
+      return { node: s, trigger: (f, d, t, v) => s.triggerAttackRelease(f, d, t, v) };
+    }
+    case 'brass':
+      return mono(new T.MonoSynth({ oscillator: { type: 'sawtooth' }, filter: { Q: 1, type: 'lowpass' }, filterEnvelope: { attack: 0.06, decay: 0.2, sustain: 0.6, baseFrequency: 300, octaves: 2.5 }, envelope: { attack: 0.04, decay: 0.1, sustain: 0.8, release: 0.15 }, volume: -12 }));
     case 'softkeys':
     default: {
       const lp = new T.Filter(1800, 'lowpass').connect(out);
@@ -128,6 +164,10 @@ function scheduleBacking(T: Tone, p: SoundProfile, out: ToneNS.ToneAudioNode, st
     const walking = ['C2', 'E2', 'G2', 'A2', 'C3', 'A2', 'G2', 'E2'];
     for (let b = 0; b < beats; b++) {
       if (p.bass === 'walking') bass.triggerAttackRelease(walking[b % walking.length], spb * 0.9, start + b * spb, 0.7);
+      else if (p.bass === 'pulse') for (const e of [0, 1]) bass.triggerAttackRelease('C2', spb * 0.35, start + b * spb + e * spb * 0.5 + swingOff(e), e ? 0.45 : 0.65);
+      else if (p.bass === 'drone') {
+        if (b % 8 === 0) bass.triggerAttackRelease('C2', Math.min(8, beats - b) * spb, start + b * spb, 0.45);
+      }
       else if (p.bass === 'synth') for (const e of [0, 1]) bass.triggerAttackRelease(b % 8 < 4 ? 'C2' : 'A1', spb * 0.4, start + b * spb + e * spb * 0.5 + swingOff(e), 0.7);
       else if (b % 4 === 0) bass.triggerAttackRelease(b % 8 === 0 ? 'C2' : 'G1', spb * 3.5, start + b * spb, 0.6);
     }
@@ -151,6 +191,21 @@ function scheduleBacking(T: Tone, p: SoundProfile, out: ToneNS.ToneAudioNode, st
       } else if (p.drums === 'hand') {
         kick.triggerAttackRelease(b % 2 ? 'G3' : 'C3', '16n', t, 0.8);
         kick.triggerAttackRelease('E3', '32n', t + spb * 0.5 + swingOff(1), 0.4);
+      } else if (p.drums === 'shaker') {
+        for (const q of [0, 1, 2, 3]) hat.triggerAttackRelease('64n', t + q * spb * 0.25, q % 2 ? 0.25 : 0.5);
+      } else if (p.drums === 'march') {
+        if (b % 2 === 0) kick.triggerAttackRelease('C1', '8n', t);
+        else hat.triggerAttackRelease('16n', t, 1);
+        if (b % 4 === 3) for (const q of [1, 2, 3]) hat.triggerAttackRelease('64n', t + q * spb * 0.25, 0.4);
+      } else if (p.drums === 'lofi') {
+        if (b % 4 === 0) kick.triggerAttackRelease('C1', '8n', t, 0.8);
+        if (b % 4 === 1) kick.triggerAttackRelease('C1', '16n', t + spb * 0.5 + swingOff(1), 0.5);
+        if (b % 2 === 1) hat.triggerAttackRelease('16n', t, 0.7);
+        hat.triggerAttackRelease('64n', t + spb * 0.5 + swingOff(1), 0.2);
+      } else if (p.drums === 'waltz') {
+        // Three-beat feel over the shared 4/4 grid: strong-weak-weak.
+        if (b % 3 === 0) kick.triggerAttackRelease('C1', '8n', t, 0.8);
+        else hat.triggerAttackRelease('32n', t, 0.45);
       }
     }
   }
@@ -232,6 +287,46 @@ export async function playHeartbeat(key: string, arr: HeartbeatArrangement): Pro
   }
   setState({ status: 'playing', key });
   finishAfter(arr.totalBeats * spb + 3, key);
+}
+
+// Plays the personal song with only the layers the person has unlocked so far.
+export async function playMySong(key: string, song: MySong): Promise<void> {
+  const ready = await prepare(key);
+  if (!ready) return;
+  const { T, out } = ready;
+  const spb = 60 / song.bpm;
+  const start = T.now() + 0.1;
+  const home = getProfile(song.homeProfileId);
+  const verb = new T.Freeverb({ roomSize: 0.72, dampening: 3000, wet: 0.3 }).connect(out);
+  disposables.push(verb);
+  if (!song.layers.melody) {
+    // Nothing unlocked yet: a single quiet note as a promise of what is to come.
+    const s = new T.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.3, decay: 1, sustain: 0.2, release: 2 }, volume: -10 }).connect(verb);
+    disposables.push(s);
+    s.triggerAttackRelease('C4', 2, start, 0.5);
+    setState({ status: 'playing', key });
+    finishAfter(4, key);
+    return;
+  }
+  const backing: SoundProfile = {
+    ...home,
+    bass: song.layers.bass ? (home.bass === 'none' ? 'soft' : home.bass) : 'none',
+    pad: song.layers.pad ? (home.pad === 'none' ? 'warm' : home.pad) : 'none',
+    drums: song.layers.rhythm ? (home.drums === 'none' ? 'shaker' : home.drums) : 'none',
+  };
+  if (backing.pad !== 'none') scheduleBacking(T, { ...backing, bass: 'none', drums: 'none' }, verb, start, song.totalBeats, spb, 'base');
+  scheduleBacking(T, { ...backing, pad: 'none' }, verb, start, song.totalBeats, spb, 'all');
+  for (const ph of song.phrases) scheduleMotif(T, getProfile(ph.profileId), verb, ph, start + ph.startBeat * spb, spb);
+  const echoBus = new T.Volume(-8).connect(verb);
+  disposables.push(echoBus);
+  for (const e of song.echoes) scheduleMotif(T, { ...getProfile('altstadt'), octave: 1 }, echoBus, { ...e, emotion: 'calm' }, start + e.startBeat * spb, spb);
+  if (song.sparkleBeats.length) {
+    const bell = new T.FMSynth({ harmonicity: 5, modulationIndex: 8, envelope: { attack: 0.001, decay: 0.8, sustain: 0, release: 0.6 }, volume: -18 }).connect(verb);
+    disposables.push(bell);
+    song.sparkleBeats.forEach((b, i) => bell.triggerAttackRelease(['C6', 'E6', 'G6', 'A6'][i % 4], 0.3, start + (b + 0.5) * spb, 0.6));
+  }
+  setState({ status: 'playing', key });
+  finishAfter(song.totalBeats * spb + 3, key);
 }
 
 export function stop() {
