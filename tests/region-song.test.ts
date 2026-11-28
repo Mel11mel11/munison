@@ -51,11 +51,12 @@ describe('My Song', () => {
   const empty = { sparks: [], receivedGifts: [], smileBacks: 0, missionsCompleted: 0 };
 
   it('starts empty and unlocks layers as kind contributions add up', () => {
-    expect(composeMySong(empty)).toMatchObject({ level: 0, points: 0, next: { id: 'melody' } });
-    expect(composeMySong({ ...empty, sparks: [spark(1)] }).layers).toMatchObject({ melody: true, bass: false });
+    expect(composeMySong(empty)).toMatchObject({ level: 0, points: 0, next: { id: 'bass' } });
+    expect(composeMySong({ ...empty, sparks: [spark(1)] }).layers).toMatchObject({ bass: true, rhythm: false, guitar: false, melody: false });
     const song = composeMySong({ ...empty, sparks: [spark(1), spark(2)], missionsCompleted: 1 });
     expect(song.level).toBe(2);
-    expect(song.next?.id).toBe('pad');
+    expect(song.next?.id).toBe('guitar');
+    expect(composeMySong({ ...empty, sparks: Array.from({ length: 8 }, (_, i) => spark(i)) }).layers).toMatchObject({ guitar: true, melody: true, echoes: false });
   });
 
   it('counts a received gift or a SmileBack the same as an act outside', () => {

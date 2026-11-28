@@ -90,7 +90,7 @@ export function MySongCard({ input, compact = false }: { input: MySongInput; com
           <p className="text-xs font-semibold tracking-[0.18em] text-gold-2 uppercase">Your song</p>
           <h2 className="font-display text-2xl font-bold text-forest">{song.level ? `Level ${song.level} of ${LAYERS.length}` : 'Waiting for its first note'}</h2>
           <p className="text-sm text-muted">
-            Built from your own Sparks, in the colour of {home.name}. It grows with every kind act, kind word, gift you receive and SmileBack you get. Every contribution counts the same, wherever and however you can give.
+            Built from your own Sparks, in the colour of {home.name}. The band joins one instrument at a time: bass, rhythm, guitar, then your melody. Every kind act, kind word, gift you receive and SmileBack counts the same, wherever and however you can give.
           </p>
         </div>
         {playButton}

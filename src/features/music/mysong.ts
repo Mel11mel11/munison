@@ -7,13 +7,15 @@ export const MY_SONG_BPM = 96;
 const PHRASE_BEATS = 8;
 const MAX_PHRASES = 12;
 
-export type LayerId = 'melody' | 'bass' | 'pad' | 'rhythm' | 'echoes' | 'sparkles';
+export type LayerId = 'bass' | 'rhythm' | 'guitar' | 'melody' | 'echoes' | 'sparkles';
 
+// The band joins one instrument at a time. Every layer is built from the person's own Sparks,
+// so even the first bass line already plays their notes.
 export const LAYERS: { id: LayerId; at: number; label: string; hint: string }[] = [
-  { id: 'melody', at: 1, label: 'Melody', hint: 'Your first Spark becomes the opening line.' },
-  { id: 'bass', at: 3, label: 'Bass line', hint: 'A warm bass joins under your melody.' },
-  { id: 'pad', at: 5, label: 'Harmony', hint: 'Soft chords start to carry the song.' },
-  { id: 'rhythm', at: 8, label: 'Rhythm', hint: 'Your song finds its beat.' },
+  { id: 'bass', at: 1, label: 'Bass', hint: 'Your Sparks’ notes, low and warm, as a groove.' },
+  { id: 'rhythm', at: 3, label: 'Rhythm', hint: 'A beat joins your bass line.' },
+  { id: 'guitar', at: 5, label: 'Guitar', hint: 'Strummed chords carry the song.' },
+  { id: 'melody', at: 8, label: 'Melody', hint: 'Your Sparks’ melodies take the lead.' },
   { id: 'echoes', at: 12, label: 'Echoes', hint: 'Melodies people sent you answer your own.' },
   { id: 'sparkles', at: 18, label: 'Sparkles', hint: 'Every SmileBack adds a little shimmer.' },
 ];

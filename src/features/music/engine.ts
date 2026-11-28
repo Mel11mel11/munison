@@ -289,6 +289,14 @@ export async function playHeartbeat(key: string, arr: HeartbeatArrangement): Pro
   finishAfter(arr.totalBeats * spb + 3, key);
 }
 
+// Chords that sit well under C major pentatonic motifs, one per bar.
+const SONG_CHORDS = [
+  ['C3', 'E3', 'G3', 'C4'],
+  ['A2', 'E3', 'A3', 'C4'],
+  ['C3', 'G3', 'C4', 'E4'],
+  ['G2', 'D3', 'G3', 'C4'],
+];
+
 // Plays the personal song with only the layers the person has unlocked so far.
 export async function playMySong(key: string, song: MySong): Promise<void> {
   const ready = await prepare(key);
@@ -297,9 +305,9 @@ export async function playMySong(key: string, song: MySong): Promise<void> {
   const spb = 60 / song.bpm;
   const start = T.now() + 0.1;
   const home = getProfile(song.homeProfileId);
-  const verb = new T.Freeverb({ roomSize: 0.72, dampening: 3000, wet: 0.3 }).connect(out);
+  const verb = new T.Freeverb({ roomSize: 0.72, dampening: 3000, wet: 0.28 }).connect(out);
   disposables.push(verb);
-  if (!song.layers.melody) {
+  if (!song.layers.bass) {
     // Nothing unlocked yet: a single quiet note as a promise of what is to come.
     const s = new T.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.3, decay: 1, sustain: 0.2, release: 2 }, volume: -10 }).connect(verb);
     disposables.push(s);
@@ -308,15 +316,35 @@ export async function playMySong(key: string, song: MySong): Promise<void> {
     finishAfter(4, key);
     return;
   }
-  const backing: SoundProfile = {
-    ...home,
-    bass: song.layers.bass ? (home.bass === 'none' ? 'soft' : home.bass) : 'none',
-    pad: song.layers.pad ? (home.pad === 'none' ? 'warm' : home.pad) : 'none',
-    drums: song.layers.rhythm ? (home.drums === 'none' ? 'shaker' : home.drums) : 'none',
-  };
-  if (backing.pad !== 'none') scheduleBacking(T, { ...backing, bass: 'none', drums: 'none' }, verb, start, song.totalBeats, spb, 'base');
-  scheduleBacking(T, { ...backing, pad: 'none' }, verb, start, song.totalBeats, spb, 'all');
-  for (const ph of song.phrases) scheduleMotif(T, getProfile(ph.profileId), verb, ph, start + ph.startBeat * spb, spb);
+
+  // 1. Bass: the person's own motifs two octaves down, so the groove is theirs from the first Spark.
+  const bass = new T.MonoSynth({ oscillator: { type: 'triangle' }, filter: { Q: 1.5, type: 'lowpass', frequency: 700 }, envelope: { attack: 0.01, decay: 0.25, sustain: 0.6, release: 0.25 }, volume: -6 }).connect(out);
+  disposables.push(bass);
+  for (const ph of song.phrases) {
+    let beat = 0;
+    ph.motif.forEach((idx, i) => {
+      const d = ph.durations[i] ?? 1;
+      bass.triggerAttackRelease(T.Frequency(indexToMidi(idx, -2), 'midi').toFrequency(), Math.max(0.1, d * spb * 0.9), start + (ph.startBeat + beat) * spb, 0.8);
+      beat += d;
+    });
+  }
+
+  // 2. Rhythm: the home soundscape's beat, or a light shaker when it has none.
+  if (song.layers.rhythm) scheduleBacking(T, { ...home, bass: 'none', pad: 'none', drums: home.drums === 'none' ? 'shaker' : home.drums }, verb, start, song.totalBeats, spb, 'all');
+
+  // 3. Guitar: one strummed chord per bar, notes a few milliseconds apart like a real strum.
+  if (song.layers.guitar) {
+    const gtr = new T.PolySynth(T.Synth, { oscillator: { type: 'triangle' }, envelope: { attack: 0.003, decay: 1.4, sustain: 0.05, release: 0.8 }, volume: -16 }).connect(verb);
+    disposables.push(gtr);
+    for (let bar = 0; bar * 4 < song.totalBeats; bar++) {
+      const chord = SONG_CHORDS[bar % SONG_CHORDS.length];
+      for (const off of [0, 2]) chord.forEach((n, i) => gtr.triggerAttackRelease(n, spb * 1.8, start + (bar * 4 + off) * spb + i * 0.018, off ? 0.45 : 0.7));
+    }
+  }
+
+  // 4. Melody: each phrase on its own soundscape's lead instrument.
+  if (song.layers.melody) for (const ph of song.phrases) scheduleMotif(T, getProfile(ph.profileId), verb, ph, start + ph.startBeat * spb, spb);
+
   const echoBus = new T.Volume(-8).connect(verb);
   disposables.push(echoBus);
   for (const e of song.echoes) scheduleMotif(T, { ...getProfile('altstadt'), octave: 1 }, echoBus, { ...e, emotion: 'calm' }, start + e.startBeat * spb, spb);
