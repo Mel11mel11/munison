@@ -404,15 +404,16 @@ export default function CityPulse() {
       {/* Floating top bar: title, view switch and filters over the map. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[600] space-y-2 p-3">
         <div className="flex items-center gap-2">
-          <div className="glass pointer-events-auto flex items-baseline gap-2 rounded-full py-1.5 pr-3.5 pl-4">
+          <div className="glass pointer-events-auto flex items-baseline gap-2 rounded-full whitespace-nowrap py-1.5 pr-3.5 pl-4">
             <h1 className="font-display text-base leading-none font-bold text-forest">CityPulse</h1>
             <span className="text-[11px] font-medium text-muted">{filtered.length} Sparks</span>
           </div>
           <div className="flex-1" />
           {view === 'map' && !replay && (
-            <button className="glass pointer-events-auto flex items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-semibold text-forest transition hover:bg-white" onClick={() => void startReplay()}>
+            <button className="glass pointer-events-auto flex items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-semibold whitespace-nowrap text-forest transition hover:bg-white" onClick={() => void startReplay()} aria-label="Watch Munich smile: replay today’s Sparks with music">
               <Icon name="play" className="h-3.5 w-3.5 text-gold-2" />
-              Watch Munich smile
+              <span className="md:hidden">Replay</span>
+              <span className="hidden md:inline">Watch Munich smile</span>
             </button>
           )}
           <button className="glass pointer-events-auto hidden items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-semibold text-forest transition hover:bg-white md:flex" onClick={() => setJoinOpen(true)}>
