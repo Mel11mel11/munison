@@ -2,6 +2,18 @@
 
 **Happiness is contagious. Pass it on. Hear it grow.**
 
+**Live demo: [munison.vercel.app](https://munison.vercel.app)** (no account needed, works best on a phone)
+
+> MUNISON turns kindness in Munich into music: share a good deed, hear it become a melody on the city map, pass it on, and listen as the whole city grows into one song.
+
+**Try it in a minute**
+1. Open [CityPulse](https://munison.vercel.app/map) and press **Watch Munich smile** (**Replay** on phones) to hear today's Sparks play as one piece.
+2. Tap a pin to hear its melody and see who it inspired.
+3. [Leave a Spark](https://munison.vercel.app/spread/spark): one sentence and a place become a melody on the map.
+4. Visit [My Ripple](https://munison.vercel.app/me) to hear your own song grow.
+
+Built with React + TypeScript (PWA), Supabase (Postgres, realtime, row-level security), Tone.js for the generative music and MapLibre with OpenStreetMap data.
+
 A mobile-first PWA for HackaTUM (City of Munich challenge). MUNISON turns real positive Munich news into small actions (Daily Good), actions into Sparks on a shared map (CityPulse), and Sparks into music (Happiness DNA, Soundscapes, City Heartbeat). Happiness spreads through three paths: **Leave a Spark**, **Dear Stranger** and **Pass It On** (QR).
 
 Not an official City of Munich service. No partnership is implied.
